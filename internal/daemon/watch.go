@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
+	"os/signal"
 	"syscall"
 	"time"
 
@@ -15,64 +15,65 @@ import (
 	"github.com/ToshihiroOgino/imectl/internal/tmuxctl"
 )
 
-const (
-	aliveInterval = 2 * time.Second
-	maxFailures   = 3
-)
+const aliveInterval = 2 * time.Second
 
-func openLock(name string) (*os.File, error) {
-	data := os.Getenv("XDG_DATA_HOME")
-	if data == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, err
+func acquireLock(path string) (*os.File, error) {
+	for {
+		lock, err := tryLock(path)
+		if err != nil || lock == nil || isFileAt(lock, path) {
+			return lock, err
 		}
-		data = filepath.Join(home, ".local", "share")
+		lock.Close()
 	}
-	dir := filepath.Join(data, "imectl")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, err
-	}
-	return os.OpenFile(filepath.Join(dir, name+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
 }
 
-func acquireLock(name string) (*os.File, error) {
-	next, err := openLock(name + "-next")
+func isFileAt(file *os.File, path string) bool {
+	opened, err := file.Stat()
+	if err != nil {
+		return false
+	}
+	current, err := os.Stat(path)
+	return err == nil && os.SameFile(opened, current)
+}
+
+func tryLock(path string) (*os.File, error) {
+	lock, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}
-	defer next.Close()
-	if err := syscall.Flock(int(next.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		lock.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("flock: %w", err)
-	}
-	lock, err := openLock(name)
-	if err != nil {
-		return nil, err
-	}
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		lock.Close()
 		return nil, fmt.Errorf("flock: %w", err)
 	}
 	return lock, nil
 }
 
 func Watch(socket string) error {
-	lock, err := acquireLock(instanceName("imectl-watch", socket))
+	pid, err := serverPID(socket)
+	if err != nil {
+		return fmt.Errorf("find the tmux server: %w", err)
+	}
+	path, err := lockPath(pid)
+	if err != nil {
+		return err
+	}
+	lock, err := acquireLock(path)
 	if err != nil || lock == nil {
 		return err
 	}
 	defer lock.Close()
+	defer os.Remove(path)
 
-	defer serve(socket)()
+	defer serve(pid, socket)()
 	tmux := tmuxctl.Client{Socket: socket}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 	go func() {
-		defer cancel()
-		waitForServerExit(ctx, tmux)
+		waitForExit(ctx, pid)
+		cancel()
 	}()
 	last := ""
 	for state := range inputmode.Watch(ctx) {
@@ -83,19 +84,14 @@ func Watch(socket string) error {
 	return nil
 }
 
-func waitForServerExit(ctx context.Context, tmux tmuxctl.Client) {
+func waitForExit(ctx context.Context, pid int) {
 	ticker := time.NewTicker(aliveInterval)
 	defer ticker.Stop()
-	for failures := 0; failures < maxFailures; {
+	for processAlive(pid) {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-		}
-		if tmux.Alive() {
-			failures = 0
-		} else {
-			failures++
 		}
 	}
 }

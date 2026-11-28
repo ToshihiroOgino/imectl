@@ -15,11 +15,6 @@ func (c Client) Run(args ...string) (string, error) {
 	return string(out), err
 }
 
-func (c Client) Alive() bool {
-	_, err := c.Run("list-sessions")
-	return err == nil
-}
-
 func (c Client) SetGlobalOption(name, value string) error {
 	_, err := c.Run("set-option", "-g", name, value)
 	return err

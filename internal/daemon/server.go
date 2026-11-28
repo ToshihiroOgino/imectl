@@ -19,8 +19,8 @@ import (
 	"github.com/ToshihiroOgino/imectl/internal/tmuxctl"
 )
 
-func socketDir() (string, error) {
-	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
+func runtimeDir() (string, error) {
+	if d := os.Getenv("XDG_RUNTIME_DIR"); usableDir(d) {
 		return d, nil
 	}
 	d := filepath.Join(os.TempDir(), fmt.Sprintf("imectl-%d", os.Getuid()))
@@ -42,18 +42,31 @@ func ownedByMe(fi os.FileInfo) bool {
 	return ok && int(st.Uid) == os.Getuid()
 }
 
-func socketPath(socket string) (string, error) {
-	d, err := socketDir()
+func usableDir(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.IsDir() && fi.Mode().Perm()&0o200 != 0 && ownedByMe(fi)
+}
+
+func socketPath(pid int) (string, error) {
+	d, err := runtimeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, instanceName("imectl-prefix", socket)+".sock"), nil
+	return filepath.Join(d, fmt.Sprintf("imectl-prefix-%d.sock", pid)), nil
+}
+
+func lockPath(pid int) (string, error) {
+	d, err := runtimeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, fmt.Sprintf("imectl-watch-%d.lock", pid)), nil
 }
 
 const maxSocketPath = 104
 
-func serve(socket string) (stop func()) {
-	path, err := socketPath(socket)
+func serve(pid int, socket string) (stop func()) {
+	path, err := socketPath(pid)
 	if err == nil && len(path) >= maxSocketPath {
 		err = fmt.Errorf("%s is too long for a Unix socket", path)
 	}
@@ -116,8 +129,8 @@ func serve(socket string) (stop func()) {
 	}
 }
 
-func notify(socket, client string) bool {
-	path, err := socketPath(socket)
+func notify(pid int, client string) bool {
+	path, err := socketPath(pid)
 	if err != nil {
 		return false
 	}
@@ -132,7 +145,8 @@ func notify(socket, client string) bool {
 }
 
 func Prefix(socket, client string) {
-	if !notify(socket, client) {
-		session(client, tmuxctl.SpawnTable(tmuxctl.Client{Socket: socket}), systemIME)
+	if pid, err := serverPID(socket); err == nil && notify(pid, client) {
+		return
 	}
+	session(client, tmuxctl.SpawnTable(tmuxctl.Client{Socket: socket}), systemIME)
 }

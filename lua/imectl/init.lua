@@ -85,8 +85,32 @@ local function register(bin, opts)
 	end
 end
 
+local function mark_psmux_pane()
+	local pane = vim.env.TMUX_PANE
+	if vim.fn.has("win32") ~= 1 or not vim.env.PSMUX_SESSION or not pane then
+		return
+	end
+	local function set(...)
+		local ok, job = pcall(vim.system, { "psmux", "set-option", ... })
+		return ok and job or nil
+	end
+	set("-p", "-t", pane, "@imectl_nvim", "1")
+	vim.api.nvim_create_autocmd("VimLeavePre", {
+		group = vim.api.nvim_create_augroup("imectl_psmux", { clear = true }),
+		callback = function()
+			local job = set("-pu", "-t", pane, "@imectl_nvim")
+			if job then
+				job:wait(1000)
+			end
+		end,
+	})
+end
+
 function M.setup(opts)
 	opts = vim.tbl_extend("force", { restore = false, focus_gained = true }, opts or {})
+	if opts.focus_gained then
+		mark_psmux_pane()
+	end
 	vim.system(install_command(), { text = true }, function(res)
 		vim.schedule(function()
 			if res.code ~= 0 then

@@ -19,6 +19,13 @@ try {
 		$arguments += '-L', $namespace
 	}
 	Start-Process -WindowStyle Hidden -WorkingDirectory $HOME -FilePath $bin -ArgumentList $arguments
+	$focus = "if-shell -F '#{@imectl_nvim}' 'send-keys -H 1b 5b 49'"
+	$hooks = psmux show-hooks -t $session | Out-String
+	foreach ($hook in 'pane-focus-in', 'after-select-window', 'client-session-changed') {
+		if ($hooks -notmatch "(?m)^$hook\b.*@imectl_nvim") {
+			psmux set-hook -t $session -ga $hook $focus
+		}
+	}
 } catch {
 	psmux display-message -t $session "imectl: $_"
 }

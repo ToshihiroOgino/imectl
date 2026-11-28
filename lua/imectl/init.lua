@@ -72,10 +72,21 @@ local function register(bin, opts)
 			end
 		end,
 	})
+
+	if opts.focus_gained then
+		vim.api.nvim_create_autocmd("FocusGained", {
+			group = group,
+			callback = function()
+				if not vim.fn.mode():match("^[iRtc]") then
+					run("set", "en")
+				end
+			end,
+		})
+	end
 end
 
 function M.setup(opts)
-	opts = vim.tbl_extend("force", { restore = false }, opts or {})
+	opts = vim.tbl_extend("force", { restore = false, focus_gained = true }, opts or {})
 	vim.system(install_command(), { text = true }, function(res)
 		vim.schedule(function()
 			if res.code ~= 0 then

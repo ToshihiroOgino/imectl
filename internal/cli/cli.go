@@ -11,6 +11,16 @@ type root struct {
 	Get getCmd `cmd:"" default:"withargs" help:"Print the mode: ja, en or ? (default command)."`
 	Set setCmd `cmd:"" help:"Switch to alphanumeric (en) or native Japanese (ja) input."`
 	tmuxCommands
+	Help helpCmd `cmd:"" help:"Show help for imectl or a command."`
+}
+
+type helpCmd struct {
+	Command []string `arg:"" optional:"" help:"Command to describe."`
+}
+
+func (c *helpCmd) Run(ctx *kong.Context) error {
+	_, err := ctx.Kong.Parse(append(c.Command, "--help"))
+	return err
 }
 
 type getCmd struct {

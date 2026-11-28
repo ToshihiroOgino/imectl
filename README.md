@@ -1,6 +1,6 @@
 # imectl
 
-Reads and switches the IME mode. Shows it in the tmux status bar, and switches to alphanumeric input while the tmux prefix (Ctrl+b) is active and restores it afterwards.
+Reads and switches the IME mode. Shows it in the tmux status bar, and switches to alphanumeric input while the tmux prefix is active and restores it afterwards.
 
 The plugins download the binary of the release named in `version.txt` into `$XDG_DATA_HOME/imectl` (default `~/.local/share/imectl`) and verify its checksum. Set `IMECTL_BIN` to use another binary.
 
@@ -10,12 +10,14 @@ Needs tmux 3.2 or later, curl and [TPM](https://github.com/tmux-plugins/tpm).
 
 ```tmux
 set -g @plugin 'ToshihiroOgino/imectl'
-set -g status-right '#{@imectl}'
+set -ag status-right ' #{@imectl}'
 ```
 
-Press `prefix + I` to install and `prefix + U` to update. A new watcher takes over after the tmux server restarts.
+Put it after the other plugins. Press `prefix + I` to install and `prefix + U` to update. A new watcher takes over after the tmux server restarts.
 
 The plugin keeps your `prefix` key: it switches to alphanumeric input while the prefix is active and restores the mode afterwards. `#{@imectl}` shows `あ`, `A` or `?`.
+
+The plugin sets `prefix` to `None`, so `#{client_prefix}` stays 0; use `#{==:#{client_key_table},prefix}` instead. `prefix2` is left as it is and does not switch the IME.
 
 ## Neovim
 

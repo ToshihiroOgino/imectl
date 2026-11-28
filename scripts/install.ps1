@@ -32,6 +32,7 @@ if (-not (Test-Path $bin)) {
 		Move-Item -Force (Join-Path $tmp $asset) $bin
 	} catch {
 		$previous = Get-ChildItem (Join-Path $data 'v*/imectl.exe') -ErrorAction SilentlyContinue |
+			Where-Object { $_.Directory.Name -match '^v\d+\.\d+\.\d+$' } |
 			Sort-Object { [version]$_.Directory.Name.TrimStart('v') } |
 			Select-Object -Last 1
 		if (-not $previous) {

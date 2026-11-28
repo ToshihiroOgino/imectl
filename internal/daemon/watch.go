@@ -4,6 +4,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,15 +36,35 @@ func openLock(name string) (*os.File, error) {
 	return os.OpenFile(filepath.Join(dir, name+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
 }
 
-func Watch(socket string) error {
-	lock, err := openLock(instanceName("imectl-watch", socket))
+func acquireLock(name string) (*os.File, error) {
+	next, err := openLock(name + "-next")
 	if err != nil {
+		return nil, err
+	}
+	defer next.Close()
+	if err := syscall.Flock(int(next.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("flock: %w", err)
+	}
+	lock, err := openLock(name)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		lock.Close()
+		return nil, fmt.Errorf("flock: %w", err)
+	}
+	return lock, nil
+}
+
+func Watch(socket string) error {
+	lock, err := acquireLock(instanceName("imectl-watch", socket))
+	if err != nil || lock == nil {
 		return err
 	}
 	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return fmt.Errorf("flock: %w", err)
-	}
 
 	defer serve(socket)()
 	tmux := tmuxctl.Client{Socket: socket}

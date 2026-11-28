@@ -1,4 +1,6 @@
-package prefix
+//go:build darwin || linux
+
+package daemon
 
 import (
 	"time"
@@ -13,22 +15,29 @@ const (
 	prefixMaxHold = 10 * time.Minute
 )
 
-// Session never fails because run-shell would show any output or non-zero exit in the pane on every prefix press.
-func Session(client string, table tmuxctl.TableFunc) {
-	prev, err := inputmode.Save()
+type ime struct {
+	save    func() (inputmode.Token, error)
+	set     func(inputmode.State) error
+	restore func(inputmode.Token) error
+}
+
+var systemIME = ime{inputmode.Save, inputmode.Set, inputmode.Restore}
+
+func session(client string, table tmuxctl.TableFunc, ime ime) {
+	prev, err := ime.save()
 	if err != nil {
 		return
 	}
-	if err := inputmode.Set(false); err != nil {
+	if err := ime.set(inputmode.Alnum); err != nil {
 		return
 	}
-	cur, err := inputmode.Save()
+	cur, err := ime.save()
 	if err != nil || cur == prev {
 		return
 	}
 	defer func() {
-		if now, err := inputmode.Save(); err == nil && now == cur {
-			inputmode.Restore(prev)
+		if now, err := ime.save(); err == nil && now == cur {
+			ime.restore(prev)
 		}
 	}()
 

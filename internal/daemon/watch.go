@@ -1,8 +1,9 @@
 //go:build darwin || linux
 
-package watch
+package daemon
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,21 +11,13 @@ import (
 	"time"
 
 	"github.com/ToshihiroOgino/imectl/internal/inputmode"
-	"github.com/ToshihiroOgino/imectl/internal/prefix"
 	"github.com/ToshihiroOgino/imectl/internal/tmuxctl"
 )
 
 const (
-	pollInterval    = 100 * time.Millisecond
-	sessionInterval = 2 * time.Second
-	maxFailures     = 3
+	aliveInterval = 2 * time.Second
+	maxFailures   = 3
 )
-
-func pollWait(d time.Duration) string {
-	state, _ := inputmode.State()
-	time.Sleep(min(d, pollInterval))
-	return state
-}
 
 func openLock(name string) (*os.File, error) {
 	var dirs []string
@@ -42,7 +35,7 @@ func openLock(name string) (*os.File, error) {
 	return nil, err
 }
 
-func runWatch(socket string, newWait func() func(d time.Duration) string) error {
+func Watch(socket string) error {
 	name := "imectl-watch"
 	if socket != "" {
 		name += "-" + socket
@@ -56,24 +49,36 @@ func runWatch(socket string, newWait func() func(d time.Duration) string) error 
 		return fmt.Errorf("flock: %w", err)
 	}
 
-	defer prefix.Serve(socket)()
-	wait := newWait()
+	defer serve(socket)()
 	tmux := tmuxctl.Client{Socket: socket}
-	var last string
-	failures := 0
-	nextAlive := time.Now().Add(sessionInterval)
-	for {
-		state := wait(time.Until(nextAlive))
-		if state != last && tmux.SetGlobalOption("@imectl", state) == nil {
-			last = state
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		defer cancel()
+		waitForServerExit(ctx, tmux)
+	}()
+	last := ""
+	for state := range inputmode.Watch(ctx) {
+		if symbol := state.Symbol(); symbol != last && tmux.SetGlobalOption("@imectl", symbol) == nil {
+			last = symbol
 		}
-		if now := time.Now(); now.After(nextAlive) {
-			nextAlive = now.Add(sessionInterval)
-			if tmux.Alive() {
-				failures = 0
-			} else if failures++; failures >= maxFailures {
-				return nil
-			}
+	}
+	return nil
+}
+
+func waitForServerExit(ctx context.Context, tmux tmuxctl.Client) {
+	ticker := time.NewTicker(aliveInterval)
+	defer ticker.Stop()
+	for failures := 0; failures < maxFailures; {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		if tmux.Alive() {
+			failures = 0
+		} else {
+			failures++
 		}
 	}
 }

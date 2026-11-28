@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package prefix
+package daemon
 
 import (
 	"bufio"
@@ -19,7 +19,6 @@ import (
 	"github.com/ToshihiroOgino/imectl/internal/tmuxctl"
 )
 
-// The socket must not sit in a shared directory, where another user could create it first or connect.
 func socketDir() (string, error) {
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
 		return d, nil
@@ -55,10 +54,9 @@ func socketPath(socket string) (string, error) {
 	return filepath.Join(d, name+".sock"), nil
 }
 
-// Below the shortest sun_path (104 bytes on macOS, 108 on Linux), counting the terminating NUL.
 const maxSocketPath = 104
 
-func Serve(socket string) (stop func()) {
+func serve(socket string) (stop func()) {
 	path, err := socketPath(socket)
 	if err == nil && len(path) >= maxSocketPath {
 		err = fmt.Errorf("%s is too long for a Unix socket", path)
@@ -94,12 +92,16 @@ func Serve(socket string) (stop func()) {
 			sessions.Add(1)
 			go func() {
 				defer sessions.Done()
-				defer func() { recover() }()
+				defer func() {
+					if r := recover(); r != nil {
+						fmt.Fprintln(os.Stderr, "imectl: prefix session:", r)
+					}
+				}()
 				conn.SetReadDeadline(time.Now().Add(time.Second))
 				line, err := bufio.NewReader(conn).ReadString('\n')
 				conn.Close()
 				if client := strings.TrimSpace(line); err == nil && client != "" {
-					Session(client, table)
+					session(client, table, systemIME)
 				}
 			}()
 		}
@@ -118,7 +120,7 @@ func Serve(socket string) (stop func()) {
 	}
 }
 
-func Notify(socket, client string) bool {
+func notify(socket, client string) bool {
 	path, err := socketPath(socket)
 	if err != nil {
 		return false
@@ -131,4 +133,10 @@ func Notify(socket, client string) bool {
 	conn.SetWriteDeadline(time.Now().Add(time.Second))
 	_, err = io.WriteString(conn, client+"\n")
 	return err == nil
+}
+
+func Prefix(socket, client string) {
+	if !notify(socket, client) {
+		session(client, tmuxctl.SpawnTable(tmuxctl.Client{Socket: socket}), systemIME)
+	}
 }

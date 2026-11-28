@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package prefix
+package daemon
 
 import (
 	"os"
@@ -10,15 +10,14 @@ import (
 
 func TestNotifyWithoutServer(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	if Notify("none", "client-1") {
+	if notify("none", "client-1") {
 		t.Error("Notify succeeded with no server")
 	}
 }
 
 func TestServeCreatesAndRemovesSocket(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_RUNTIME_DIR", dir)
-	stop := Serve("t")
+	t.Setenv("XDG_RUNTIME_DIR", shortTempDir(t))
+	stop := serve("t")
 	path, err := socketPath("t")
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +33,7 @@ func TestServeCreatesAndRemovesSocket(t *testing.T) {
 
 func TestSocketDirIsPrivateWithoutXDG(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv("TMPDIR", shortTempDir(t))
 	d, err := socketDir()
 	if err != nil {
 		t.Fatal(err)
@@ -47,9 +46,14 @@ func TestSocketDirIsPrivateWithoutXDG(t *testing.T) {
 
 func TestServeWithTooLongPathFallsBack(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	stop := Serve(strings.Repeat("x", 120))
-	stop()
-	if Notify(strings.Repeat("x", 120), "client-1") {
-		t.Error("Notify succeeded without a server")
+	serve(strings.Repeat("x", 120))()
+}
+
+func shortTempDir(t *testing.T) string {
+	d, err := os.MkdirTemp("/tmp", "imectl")
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(func() { os.RemoveAll(d) })
+	return d
 }

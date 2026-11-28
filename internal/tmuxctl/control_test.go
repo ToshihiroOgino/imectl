@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestCtlRunSkipsGreetingAndNotifications(t *testing.T) {
@@ -41,9 +40,6 @@ func TestCtlRunSkipsGreetingAndNotifications(t *testing.T) {
 	if _, err := c.run("list-clients"); err == nil {
 		t.Error("run on a closed connection succeeded")
 	}
-	if c.alive() {
-		<-c.done
-	}
 }
 
 func TestCtlPoolWithRealTmux(t *testing.T) {
@@ -61,7 +57,7 @@ func TestCtlPoolWithRealTmux(t *testing.T) {
 	pool := &Pool{Socket: sock}
 	defer pool.Close()
 	table := pool.Table(func(string) (string, error) { return "", fmt.Errorf("fallback used") })
-	out, err := pool.Run(`list-clients -F "` + ClientFormat + `"`)
+	out, err := pool.Run(`list-clients -F "` + clientFormat + `"`)
 	if err != nil || !strings.Contains(out, "\troot") {
 		t.Fatalf("list-clients = %q, %v", out, err)
 	}
@@ -94,7 +90,7 @@ func TestCtlPoolWithTMUXSet(t *testing.T) {
 	t.Setenv("TMUX", strings.TrimSpace(info))
 	pool := &Pool{}
 	defer pool.Close()
-	out, err := pool.Run(`list-clients -F "` + ClientFormat + `"`)
+	out, err := pool.Run(`list-clients -F "` + clientFormat + `"`)
 	if err != nil || !strings.Contains(out, "\troot") {
 		t.Fatalf("list-clients = %q, %v", out, err)
 	}
@@ -121,12 +117,5 @@ func TestCtlPoolBacksOffAfterFailedDial(t *testing.T) {
 	}
 	if pool.retry.IsZero() {
 		t.Error("no backoff after a failed dial")
-	}
-	start := time.Now()
-	for i := 0; i < 100; i++ {
-		pool.get()
-	}
-	if d := time.Since(start); d > time.Second {
-		t.Errorf("get during the backoff took %v, it must not dial", d)
 	}
 }

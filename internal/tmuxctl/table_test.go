@@ -2,7 +2,7 @@ package tmuxctl
 
 import "testing"
 
-func TestClientTable(t *testing.T) {
+func TestTableOf(t *testing.T) {
 	out := "/dev/ttys001\troot\n/dev/ttys004\tprefix\n\n"
 	cases := []struct {
 		client string
@@ -14,9 +14,9 @@ func TestClientTable(t *testing.T) {
 		{"/dev/ttys009", "", false},
 	}
 	for _, c := range cases {
-		table, ok := ClientTable(out, c.client)
-		if table != c.table || ok != c.ok {
-			t.Errorf("ClientTable(%q) = %q, %v; want %q, %v", c.client, table, ok, c.table, c.ok)
+		table, err := tableOf(out, c.client)
+		if table != c.table || (err == nil) != c.ok {
+			t.Errorf("tableOf(%q) = %q, %v; want %q, ok %v", c.client, table, err, c.table, c.ok)
 		}
 	}
 }

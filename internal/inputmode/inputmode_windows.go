@@ -3,6 +3,7 @@
 package inputmode
 
 import (
+	"errors"
 	"fmt"
 	"syscall"
 	"unsafe"
@@ -21,6 +22,8 @@ const (
 )
 
 var (
+	errNoResponse = errors.New("IME did not respond")
+
 	user32  = syscall.NewLazyDLL("user32.dll")
 	imm32   = syscall.NewLazyDLL("imm32.dll")
 	getFg   = user32.NewProc("GetForegroundWindow")
@@ -28,41 +31,71 @@ var (
 	imeWnd  = imm32.NewProc("ImmGetDefaultIMEWnd")
 )
 
-// A modern MS-IME can report "open" while in half-width alphanumeric mode.
-func State() (string, error) {
-	ime := foregroundIME()
-	if ime == 0 {
-		return "?", nil
+func Get() (State, error) {
+	ime, err := foregroundIME()
+	if err != nil {
+		return Unknown, nil
 	}
-	open, ok1 := sendIMC(ime, imcGetOpenStatus, 0)
-	mode, ok2 := sendIMC(ime, imcGetConversionMode, 0)
-	if !ok1 || !ok2 {
-		return "?", nil
+	open, mode, err := status(ime)
+	if err != nil {
+		return Unknown, nil
 	}
 	if open != 0 && mode&imeCmodeNative != 0 {
-		return "あ", nil
+		return Native, nil
 	}
-	return "A", nil
+	return Alnum, nil
 }
 
-func Set(native bool) error {
-	ime := foregroundIME()
-	if ime == 0 {
-		return fmt.Errorf("no IME window")
+func Set(state State) error {
+	if state == Native {
+		return apply(1, imeCmodeNative|imeCmodeFullShape)
 	}
-	open, mode := uintptr(0), uintptr(0)
-	if native {
-		open, mode = 1, imeCmodeNative|imeCmodeFullShape
+	return apply(0, 0)
+}
+
+func Save() (Token, error) {
+	ime, err := foregroundIME()
+	if err != nil {
+		return "", err
+	}
+	open, mode, err := status(ime)
+	if err != nil {
+		return "", err
+	}
+	return Token(fmt.Sprintf("%d:%d", open, mode)), nil
+}
+
+func Restore(token Token) error {
+	var open, mode uintptr
+	if _, err := fmt.Sscanf(string(token), "%d:%d", &open, &mode); err != nil {
+		return fmt.Errorf("bad token %q", token)
+	}
+	return apply(open, mode)
+}
+
+func apply(open, mode uintptr) error {
+	ime, err := foregroundIME()
+	if err != nil {
+		return err
 	}
 	_, ok1 := sendIMC(ime, imcSetOpenStatus, open)
 	ok2 := true
-	if native {
+	if open != 0 {
 		_, ok2 = sendIMC(ime, imcSetConversionMode, mode)
 	}
 	if !ok1 || !ok2 {
-		return fmt.Errorf("IME did not respond")
+		return errNoResponse
 	}
 	return nil
+}
+
+func status(ime uintptr) (open, mode uintptr, err error) {
+	open, ok1 := sendIMC(ime, imcGetOpenStatus, 0)
+	mode, ok2 := sendIMC(ime, imcGetConversionMode, 0)
+	if !ok1 || !ok2 {
+		return 0, 0, errNoResponse
+	}
+	return open, mode, nil
 }
 
 func sendIMC(hwnd, cmd, arg uintptr) (result uintptr, ok bool) {
@@ -71,44 +104,11 @@ func sendIMC(hwnd, cmd, arg uintptr) (result uintptr, ok bool) {
 	return result, r != 0
 }
 
-func foregroundIME() uintptr {
-	fg, _, _ := getFg.Call()
-	if fg == 0 {
-		return 0
+func foregroundIME() (uintptr, error) {
+	if fg, _, _ := getFg.Call(); fg != 0 {
+		if ime, _, _ := imeWnd.Call(fg); ime != 0 {
+			return ime, nil
+		}
 	}
-	ime, _, _ := imeWnd.Call(fg)
-	return ime
-}
-
-func Save() (string, error) {
-	ime := foregroundIME()
-	if ime == 0 {
-		return "", fmt.Errorf("no IME window")
-	}
-	open, ok1 := sendIMC(ime, imcGetOpenStatus, 0)
-	mode, ok2 := sendIMC(ime, imcGetConversionMode, 0)
-	if !ok1 || !ok2 {
-		return "", fmt.Errorf("IME did not respond")
-	}
-	return fmt.Sprintf("%d:%d", open, mode), nil
-}
-
-func Restore(token string) error {
-	var open, mode uintptr
-	if _, err := fmt.Sscanf(token, "%d:%d", &open, &mode); err != nil {
-		return fmt.Errorf("bad token %q", token)
-	}
-	ime := foregroundIME()
-	if ime == 0 {
-		return fmt.Errorf("no IME window")
-	}
-	_, ok1 := sendIMC(ime, imcSetOpenStatus, open)
-	ok2 := true
-	if open != 0 {
-		_, ok2 = sendIMC(ime, imcSetConversionMode, mode)
-	}
-	if !ok1 || !ok2 {
-		return fmt.Errorf("IME did not respond")
-	}
-	return nil
+	return 0, errors.New("no IME window")
 }

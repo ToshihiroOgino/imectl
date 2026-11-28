@@ -4,17 +4,13 @@ import (
 	"fmt"
 
 	"github.com/ToshihiroOgino/imectl/internal/inputmode"
-	"github.com/ToshihiroOgino/imectl/internal/prefix"
-	"github.com/ToshihiroOgino/imectl/internal/tmuxctl"
-	"github.com/ToshihiroOgino/imectl/internal/watch"
 	"github.com/alecthomas/kong"
 )
 
 type root struct {
-	Get    getCmd    `cmd:"" default:"withargs" help:"Print the mode: ja, en or ? (default command)."`
-	Set    setCmd    `cmd:"" help:"Switch to alphanumeric (en) or native Japanese (ja) input."`
-	Prefix prefixCmd `cmd:"" help:"Switch to alphanumeric input until the tmux client leaves the prefix key table, then restore the mode."`
-	Watch  watchCmd  `cmd:"" help:"Stay resident and keep the tmux user option @imectl of every session updated. On Linux and macOS, also run the sessions that the prefix command hands over."`
+	Get getCmd `cmd:"" default:"withargs" help:"Print the mode: ja, en or ? (default command)."`
+	Set setCmd `cmd:"" help:"Switch to alphanumeric (en) or native Japanese (ja) input."`
+	tmuxCommands
 }
 
 type getCmd struct {
@@ -22,19 +18,15 @@ type getCmd struct {
 }
 
 func (c *getCmd) Run() error {
-	s, err := inputmode.State()
+	state, err := inputmode.Get()
 	if err != nil {
 		return err
 	}
-	if !c.Symbol {
-		switch s {
-		case "あ":
-			s = "ja"
-		case "A":
-			s = "en"
-		}
+	if c.Symbol {
+		fmt.Print(state.Symbol())
+	} else {
+		fmt.Print(state)
 	}
-	fmt.Print(s)
 	return nil
 }
 
@@ -43,31 +35,11 @@ type setCmd struct {
 }
 
 func (c *setCmd) Run() error {
-	return inputmode.Set(c.Mode == "ja")
-}
-
-type socketFlag struct {
-	Socket string `short:"L" help:"tmux socket name (default socket if empty)."`
-}
-
-type prefixCmd struct {
-	socketFlag
-	Client string `arg:"" help:"tmux client name."`
-}
-
-func (c *prefixCmd) Run() error {
-	if !prefix.Notify(c.Socket, c.Client) {
-		prefix.Session(c.Client, tmuxctl.SpawnTable(tmuxctl.Client{Socket: c.Socket}))
+	state := inputmode.Alnum
+	if c.Mode == inputmode.Native.String() {
+		state = inputmode.Native
 	}
-	return nil
-}
-
-type watchCmd struct {
-	socketFlag
-}
-
-func (c *watchCmd) Run() error {
-	return watch.Run(c.Socket)
+	return inputmode.Set(state)
 }
 
 func Run() error {

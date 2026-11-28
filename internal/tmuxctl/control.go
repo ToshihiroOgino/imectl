@@ -42,7 +42,6 @@ func newCtl(r io.Reader, w io.WriteCloser) *ctlConn {
 	return c
 }
 
-// Only a block whose flags field is 1 answers our command; the greeting block sent on attach has 0.
 func (c *ctlConn) read(r io.Reader) {
 	defer close(c.done)
 	sc := bufio.NewScanner(r)
@@ -213,11 +212,11 @@ func (p *Pool) Run(command string) (string, error) {
 
 func (p *Pool) Table(fallback TableFunc) TableFunc {
 	return func(client string) (string, error) {
-		out, err := p.Run(`list-clients -F "` + ClientFormat + `"`)
+		out, err := p.Run(`list-clients -F "` + clientFormat + `"`)
 		if err != nil {
 			return fallback(client)
 		}
-		return TableOf(out, client)
+		return tableOf(out, client)
 	}
 }
 

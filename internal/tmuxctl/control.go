@@ -121,7 +121,7 @@ func (c *ctlConn) close() {
 }
 
 func dialControl(socket string) (*ctlConn, error) {
-	args := []string{"-C", "attach"}
+	args := []string{"-N", "-C", "attach"}
 	if socket != "" {
 		args = append([]string{"-L", socket}, args...)
 	}

@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -103,9 +105,19 @@ func TestCtlPoolBacksOffAfterFailedDial(t *testing.T) {
 		t.Skip("tmux not installed")
 	}
 	t.Setenv("TMUX", "")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+	marker := filepath.Join(home, "server-started")
+	if err := os.WriteFile(filepath.Join(home, ".tmux.conf"), []byte("run-shell 'touch "+marker+"'\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	pool := &Pool{Socket: "imectl-go-test-none"}
 	if c := pool.get(); c != nil {
 		t.Fatal("connected to a server that does not exist")
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("dialing started a tmux server")
 	}
 	if pool.retry.IsZero() {
 		t.Error("no backoff after a failed dial")

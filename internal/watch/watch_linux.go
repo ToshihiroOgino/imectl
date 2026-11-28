@@ -15,12 +15,6 @@ import (
 	"github.com/ToshihiroOgino/imectl/internal/inputmode"
 )
 
-// Run follows fcitx5's CurrentIM signal through a resident dbus-monitor, so
-// nothing runs while the input method stays the same. Every sessionInterval
-// without a signal the state is read once more with fcitx5-remote, which
-// covers changes made while dbus-monitor was starting or down.
-//
-// serverPID is only used on Windows and ignored here.
 func Run(socket string, _ uint32) error {
 	return runWatch(socket, func() func(time.Duration) string {
 		return newSignalSource().wait
@@ -45,7 +39,6 @@ func newSignalSource() *signalSource {
 	return s
 }
 
-// resync reads the state with fcitx5-remote.
 func (s *signalSource) resync() {
 	state, err := inputmode.State()
 	if err != nil {
@@ -67,7 +60,6 @@ func (s *signalSource) set(state string) {
 	}
 }
 
-// wait is called from the watch loop only.
 func (s *signalSource) wait(d time.Duration) string {
 	if !s.first {
 		select {
@@ -82,11 +74,9 @@ func (s *signalSource) wait(d time.Duration) string {
 	return s.state
 }
 
-// run keeps a dbus-monitor alive and feeds the new input method name into the
-// state. A CurrentIM signal carries (description, name, language).
+// A CurrentIM signal carries (description, name, language).
 func (s *signalSource) run() {
 	// Pdeathsig is tied to the thread that starts dbus-monitor, so keep this
-	// goroutine on one thread for good.
 	runtime.LockOSThread()
 	for {
 		s.monitor()
@@ -102,12 +92,12 @@ func (s *signalSource) monitor() {
 		return
 	}
 	defer func() {
-		cmd.Process.Kill() // also when the scan stopped early
+		cmd.Process.Kill()
 		cmd.Wait()
 	}()
 
 	sc := bufio.NewScanner(out)
-	strs := -1 // strings seen in the current CurrentIM signal, -1 outside one
+	strs := -1
 	for sc.Scan() {
 		line := sc.Text()
 		switch {

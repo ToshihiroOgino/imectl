@@ -17,15 +17,15 @@ import (
 )
 
 const (
-	pollInterval    = 100 * time.Millisecond // IME state check (in-process, cheap)
-	sessionInterval = 2 * time.Second        // look for newly created sessions
+	pollInterval    = 100 * time.Millisecond
+	sessionInterval = 2 * time.Second
 
-	synchronize    = 0x00100000 // SYNCHRONIZE
-	infinite       = 0xFFFFFFFF // INFINITE
-	waitObject0    = 0x00000000 // WAIT_OBJECT_0
-	waitAbandoned0 = 0x00000080 // WAIT_ABANDONED_0
-	detached       = 0x00000008 // DETACHED_PROCESS
-	newProcGroup   = 0x00000200 // CREATE_NEW_PROCESS_GROUP
+	synchronize    = 0x00100000
+	infinite       = 0xFFFFFFFF
+	waitObject0    = 0x00000000
+	waitAbandoned0 = 0x00000080
+	detached       = 0x00000008
+	newProcGroup   = 0x00000200
 )
 
 var (
@@ -34,21 +34,11 @@ var (
 	waitMultiple = kernel32.NewProc("WaitForMultipleObjects")
 )
 
-// serverNames are the executables psmux runs its server as.
 var serverNames = map[string]bool{"tmux.exe": true, "psmux.exe": true, "pmux.exe": true}
 
-// Run runs one resident watcher per socket. Every psmux server starts one
-// (run-shell -b in tmux.conf); a named mutex lets exactly one of them work
-// while the others wait to take over. Each exits when its own server exits,
-// because psmux does not kill run-shell -b children on kill-server.
-//
-// psmux starts run-shell commands through `pwsh -Command`, and that pwsh
-// (~75 MB) would live as long as we do. So the first invocation locates its
-// server, re-launches itself detached with --server-pid, and exits at once.
+// The watcher detaches because psmux starts run-shell through a pwsh process (~75 MB) that would otherwise live as long as it does.
 func Run(socket string, serverPID uint32) error {
 	if serverPID == 0 {
-		// Without a server to follow nothing would ever stop us, e.g. when a
-		// server dies while its config is still running. Refuse instead.
 		pid, ok := serverProcess()
 		if !ok {
 			return fmt.Errorf("no psmux server among ancestors (pass --server-pid to run by hand)")
@@ -56,11 +46,8 @@ func Run(socket string, serverPID uint32) error {
 		return detach(socket, pid)
 	}
 
-	// Mutex ownership is per OS thread.
 	runtime.LockOSThread()
 
-	// psmux re-runs the config when a warm server is claimed, so a server can
-	// start a second watcher. Keep one per server.
 	_, existed, err := namedMutex(fmt.Sprintf(`Local\imectl-server-%d`, serverPID))
 	if err != nil {
 		return err
@@ -80,16 +67,14 @@ func Run(socket string, serverPID uint32) error {
 
 	server, err := syscall.OpenProcess(synchronize, false, serverPID)
 	if err != nil {
-		return nil // server already gone
+		return nil
 	}
 	handles := []syscall.Handle{mu, server}
 
-	// Block until we own the mutex, or until our server exits first.
 	r, _, err := waitMultiple.Call(uintptr(len(handles)),
 		uintptr(unsafe.Pointer(&handles[0])), 0, infinite)
 	switch r {
 	case waitObject0, waitAbandoned0:
-		// Owner. An abandoned mutex means the previous owner's server exited.
 	case waitObject0 + 1:
 		return nil
 	default:
@@ -107,12 +92,10 @@ func Run(socket string, serverPID uint32) error {
 		state, _ := inputmode.State()
 		now := time.Now()
 		if state != last {
-			// Notify tmux only when the mode changes.
 			last = state
 			known = push(tmux, state, known, true)
 			nextScan = now.Add(sessionInterval)
 		} else if now.After(nextScan) {
-			// New sessions have no @imectl yet; send the current mode to them only.
 			known = push(tmux, state, known, false)
 			nextScan = now.Add(sessionInterval)
 		}
@@ -120,9 +103,6 @@ func Run(socket string, serverPID uint32) error {
 	}
 }
 
-// namedMutex opens or creates a named mutex without owning it. existed reports
-// whether another process had already created it. The handle stays open for
-// the life of the process.
 func namedMutex(name string) (h syscall.Handle, existed bool, err error) {
 	namePtr, err := syscall.UTF16PtrFromString(name)
 	if err != nil {
@@ -135,7 +115,6 @@ func namedMutex(name string) (h syscall.Handle, existed bool, err error) {
 	return syscall.Handle(r), callErr == syscall.ERROR_ALREADY_EXISTS, nil
 }
 
-// detach re-launches this executable as a detached watcher that follows pid.
 func detach(socket string, pid uint32) error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -153,9 +132,6 @@ func detach(socket string, pid uint32) error {
 	return cmd.Process.Release()
 }
 
-// serverProcess finds the nearest ancestor that is a psmux server. run-shell
-// children get an empty TMUX and no format expansion, so the process tree is
-// the only reliable link back to the server.
 func serverProcess() (uint32, bool) {
 	snap, err := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
 	if err != nil {

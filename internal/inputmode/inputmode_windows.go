@@ -9,14 +9,14 @@ import (
 )
 
 const (
-	wmImeControl         = 0x0283 // WM_IME_CONTROL
-	imcGetConversionMode = 0x0001 // IMC_GETCONVERSIONMODE
-	imcGetOpenStatus     = 0x0005 // IMC_GETOPENSTATUS
-	imcSetConversionMode = 0x0002 // IMC_SETCONVERSIONMODE
-	imcSetOpenStatus     = 0x0006 // IMC_SETOPENSTATUS
-	imeCmodeFullShape    = 0x0008 // IME_CMODE_FULLSHAPE
-	imeCmodeNative       = 0x0001 // IME_CMODE_NATIVE (kana input)
-	smtoAbortIfHung      = 0x0002 // SMTO_ABORTIFHUNG
+	wmImeControl         = 0x0283
+	imcGetConversionMode = 0x0001
+	imcGetOpenStatus     = 0x0005
+	imcSetConversionMode = 0x0002
+	imcSetOpenStatus     = 0x0006
+	imeCmodeFullShape    = 0x0008
+	imeCmodeNative       = 0x0001
+	smtoAbortIfHung      = 0x0002
 	timeoutMs            = 50
 )
 
@@ -28,6 +28,7 @@ var (
 	imeWnd  = imm32.NewProc("ImmGetDefaultIMEWnd")
 )
 
+// A modern MS-IME can report "open" while in half-width alphanumeric mode.
 func State() (string, error) {
 	ime := foregroundIME()
 	if ime == 0 {
@@ -38,16 +39,12 @@ func State() (string, error) {
 	if !ok1 || !ok2 {
 		return "?", nil
 	}
-	// A modern MS-IME can report "open" while in half-width alphanumeric mode,
-	// so also require the native (kana) conversion mode.
 	if open != 0 && mode&imeCmodeNative != 0 {
 		return "あ", nil
 	}
 	return "A", nil
 }
 
-// Set closes the IME for alphanumeric input, or opens it in hiragana
-// (native + full-width) mode.
 func Set(native bool) error {
 	ime := foregroundIME()
 	if ime == 0 {
@@ -68,14 +65,12 @@ func Set(native bool) error {
 	return nil
 }
 
-// sendIMC sends an IMC_* request to the IME window. ok is false on timeout or failure.
 func sendIMC(hwnd, cmd, arg uintptr) (result uintptr, ok bool) {
 	r, _, _ := sendMsg.Call(hwnd, wmImeControl, cmd, arg,
 		smtoAbortIfHung, timeoutMs, uintptr(unsafe.Pointer(&result)))
 	return result, r != 0
 }
 
-// foregroundIME returns the IME window of the foreground window, or 0.
 func foregroundIME() uintptr {
 	fg, _, _ := getFg.Call()
 	if fg == 0 {
@@ -85,7 +80,6 @@ func foregroundIME() uintptr {
 	return ime
 }
 
-// Save returns the open status and conversion mode as "open:mode".
 func Save() (string, error) {
 	ime := foregroundIME()
 	if ime == 0 {
@@ -99,7 +93,6 @@ func Save() (string, error) {
 	return fmt.Sprintf("%d:%d", open, mode), nil
 }
 
-// Restore puts back the open status and conversion mode of a Save token.
 func Restore(token string) error {
 	var open, mode uintptr
 	if _, err := fmt.Sscanf(token, "%d:%d", &open, &mode); err != nil {

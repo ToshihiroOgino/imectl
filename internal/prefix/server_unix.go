@@ -19,9 +19,7 @@ import (
 	"github.com/ToshihiroOgino/imectl/internal/tmuxctl"
 )
 
-// socketDir returns a directory only this user can use: $XDG_RUNTIME_DIR, or
-// a private one under the temporary directory. The socket must not sit in a
-// shared directory, where another user could create it first or connect.
+// The socket must not sit in a shared directory, where another user could create it first or connect.
 func socketDir() (string, error) {
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
 		return d, nil
@@ -57,17 +55,10 @@ func socketPath(socket string) (string, error) {
 	return filepath.Join(d, name+".sock"), nil
 }
 
-// maxSocketPath is below the shortest sun_path (104 bytes on macOS, 108 on
-// Linux), counting the terminating NUL.
+// Below the shortest sun_path (104 bytes on macOS, 108 on Linux), counting the terminating NUL.
 const maxSocketPath = 104
 
-// Serve accepts `imectl prefix` requests on a Unix socket and runs the
-// prefix sessions in this process, over one tmux control connection. It must
-// be called with the watcher lock held, which makes removing a stale socket
-// safe. The returned func stops it: running sessions end first, so that they
-// restore the IME.
 func Serve(socket string) (stop func()) {
-	// Without a socket, `imectl prefix` runs the session by itself.
 	path, err := socketPath(socket)
 	if err == nil && len(path) >= maxSocketPath {
 		err = fmt.Errorf("%s is too long for a Unix socket", path)
@@ -87,12 +78,12 @@ func Serve(socket string) (stop func()) {
 	var closing atomic.Bool
 	table := func(client string) (string, error) {
 		if closing.Load() {
-			return "", errors.New("watcher is stopping") // ends the session
+			return "", errors.New("watcher is stopping")
 		}
 		return lookup(client)
 	}
 	var sessions sync.WaitGroup
-	accepted := make(chan struct{}) // closed when no more sessions can start
+	accepted := make(chan struct{})
 	go func() {
 		defer close(accepted)
 		for {
@@ -103,7 +94,7 @@ func Serve(socket string) (stop func()) {
 			sessions.Add(1)
 			go func() {
 				defer sessions.Done()
-				defer func() { recover() }() // one bad session must not kill the watcher
+				defer func() { recover() }()
 				conn.SetReadDeadline(time.Now().Add(time.Second))
 				line, err := bufio.NewReader(conn).ReadString('\n')
 				conn.Close()
@@ -114,8 +105,8 @@ func Serve(socket string) (stop func()) {
 		}
 	}()
 	return func() {
-		l.Close()  // also removes the socket file
-		<-accepted // sessions.Add must not run while Wait does
+		l.Close()
+		<-accepted
 		closing.Store(true)
 		done := make(chan struct{})
 		go func() { sessions.Wait(); close(done) }()
@@ -127,8 +118,6 @@ func Serve(socket string) (stop func()) {
 	}
 }
 
-// Notify hands the prefix session of client to the running watcher. It
-// reports false when there is none, and the caller does the work itself.
 func Notify(socket, client string) bool {
 	path, err := socketPath(socket)
 	if err != nil {

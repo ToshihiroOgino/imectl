@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// The tests never send a request: handling one would switch the real IME.
-
 func TestNotifyWithoutServer(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	if Notify("none", "client-1") {
@@ -50,7 +48,7 @@ func TestSocketDirIsPrivateWithoutXDG(t *testing.T) {
 func TestServeWithTooLongPathFallsBack(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	stop := Serve(strings.Repeat("x", 120))
-	stop() // a no-op, and it must not panic
+	stop()
 	if Notify(strings.Repeat("x", 120), "client-1") {
 		t.Error("Notify succeeded without a server")
 	}

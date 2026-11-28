@@ -11,8 +11,8 @@ import (
 )
 
 func TestCtlRunSkipsGreetingAndNotifications(t *testing.T) {
-	sr, sw := io.Pipe() // tmux -> us
-	cr, cw := io.Pipe() // us -> tmux
+	sr, sw := io.Pipe()
+	cr, cw := io.Pipe()
 	c := newCtl(sr, cw)
 	go func() {
 		io.WriteString(sw, "%begin 1 1 0\n%end 1 1 0\n%session-changed $0 a\n")
@@ -35,7 +35,7 @@ func TestCtlRunSkipsGreetingAndNotifications(t *testing.T) {
 	if _, err := c.run("bad"); err == nil || !strings.Contains(err.Error(), "parse error") {
 		t.Fatalf("error = %v, want the tmux error", err)
 	}
-	c.close() // the server side sees EOF and ends the stream
+	c.close()
 	if _, err := c.run("list-clients"); err == nil {
 		t.Error("run on a closed connection succeeded")
 	}
@@ -67,7 +67,6 @@ func TestCtlPoolWithRealTmux(t *testing.T) {
 	if got, err := table(name); err != nil || got != "root" {
 		t.Errorf("table(%q) = %q, %v", name, got, err)
 	}
-	// After the server is gone the lookup falls back instead of hanging.
 	tmux.Run("kill-server")
 	if _, err := table(name); err == nil || !strings.Contains(err.Error(), "fallback") {
 		t.Errorf("after kill-server: err = %v, want the fallback", err)
@@ -90,8 +89,6 @@ func TestCtlPoolWithTMUXSet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The watcher is started by run-shell, so $TMUX names the server and
-	// there is no -L.
 	t.Setenv("TMUX", strings.TrimSpace(info))
 	pool := &Pool{}
 	defer pool.Close()
@@ -106,7 +103,7 @@ func TestCtlPoolBacksOffAfterFailedDial(t *testing.T) {
 		t.Skip("tmux not installed")
 	}
 	t.Setenv("TMUX", "")
-	pool := &Pool{Socket: "imectl-go-test-none"} // no server there
+	pool := &Pool{Socket: "imectl-go-test-none"}
 	if c := pool.get(); c != nil {
 		t.Fatal("connected to a server that does not exist")
 	}

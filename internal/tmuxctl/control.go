@@ -15,11 +15,9 @@ import (
 
 const (
 	ctlTimeout     = 2 * time.Second
-	redialInterval = 2 * time.Second // between attempts to connect to tmux
+	redialInterval = 2 * time.Second
 )
 
-// tmuxError is an error that tmux reported for a command, as opposed to a
-// broken connection.
 type tmuxError string
 
 func (e tmuxError) Error() string { return "tmux: " + string(e) }
@@ -29,15 +27,13 @@ type ctlResult struct {
 	err error
 }
 
-// ctlConn is one tmux control-mode connection (`tmux -C`) used as a command
-// channel, so that polling does not start a tmux process per call.
 type ctlConn struct {
-	cmd  *exec.Cmd // nil in tests
+	cmd  *exec.Cmd
 	in   io.WriteCloser
 	resp chan ctlResult
-	done chan struct{} // closed when the connection ends
-	shut atomic.Bool   // close was called
-	mu   sync.Mutex    // one command at a time
+	done chan struct{}
+	shut atomic.Bool
+	mu   sync.Mutex
 }
 
 func newCtl(r io.Reader, w io.WriteCloser) *ctlConn {
@@ -46,9 +42,7 @@ func newCtl(r io.Reader, w io.WriteCloser) *ctlConn {
 	return c
 }
 
-// read splits the control-mode output into command responses. Notifications
-// such as %output are dropped. Only a block whose flags field is 1 answers a
-// command of ours; the greeting block that tmux sends on attach has 0.
+// Only a block whose flags field is 1 answers our command; the greeting block sent on attach has 0.
 func (c *ctlConn) read(r io.Reader) {
 	defer close(c.done)
 	sc := bufio.NewScanner(r)
@@ -85,12 +79,11 @@ func (c *ctlConn) read(r io.Reader) {
 	}
 }
 
-// run sends one tmux command and returns its output.
 func (c *ctlConn) run(command string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	select {
-	case <-c.resp: // an answer that arrived after a timeout
+	case <-c.resp:
 	default:
 	}
 	if _, err := io.WriteString(c.in, command+"\n"); err != nil {
@@ -127,8 +120,6 @@ func (c *ctlConn) close() {
 	}
 }
 
-// dialControl starts `tmux -C attach` against socket. $TMUX, set when tmux
-// started us, makes a bare `attach` find the right server.
 func dialControl(socket string) (*ctlConn, error) {
 	args := []string{"-C", "attach"}
 	if socket != "" {
@@ -149,13 +140,10 @@ func dialControl(socket string) (*ctlConn, error) {
 	c := newCtl(out, in)
 	c.cmd = cmd
 	go func() {
-		<-c.done           // all reads are done; now Wait may close the pipe
-		cmd.Process.Kill() // reading can stop with tmux still running
+		<-c.done
+		cmd.Process.Kill()
 		cmd.Wait()
 	}()
-	// The control client has no size and must not count for window-size, and
-	// the panes' output is of no use here. A tmux error only means an older
-	// tmux; a broken connection (tmux exited right away) is a failed dial.
 	if _, err := c.run("refresh-client -f no-output,ignore-size"); err != nil {
 		var te tmuxError
 		if !errors.As(err, &te) {
@@ -166,18 +154,14 @@ func dialControl(socket string) (*ctlConn, error) {
 	return c, nil
 }
 
-// Pool keeps one control connection, reconnecting lazily. Without one,
-// callers fall back to starting tmux.
 type Pool struct {
-	Socket  string // tmux socket name for -L; the default socket if empty
+	Socket  string
 	mu      sync.Mutex
 	c       *ctlConn
 	dialing bool
 	retry   time.Time
 }
 
-// get returns the live connection, or nil. It never waits for a dial that
-// another caller is making: that caller's poll is slow enough already.
 func (p *Pool) get() *ctlConn {
 	p.mu.Lock()
 	if p.c != nil && p.c.alive() {
@@ -186,7 +170,7 @@ func (p *Pool) get() *ctlConn {
 	}
 	if p.c != nil {
 		p.c = nil
-		p.retry = time.Now().Add(redialInterval) // it died: do not redial at once
+		p.retry = time.Now().Add(redialInterval)
 	}
 	if p.dialing || time.Now().Before(p.retry) {
 		p.mu.Unlock()
@@ -201,14 +185,13 @@ func (p *Pool) get() *ctlConn {
 	defer p.mu.Unlock()
 	p.dialing = false
 	if err != nil {
-		p.retry = time.Now().Add(redialInterval) // e.g. no session yet
+		p.retry = time.Now().Add(redialInterval)
 		return nil
 	}
 	p.c = c
 	return c
 }
 
-// Run sends one tmux command over the connection and returns its output.
 func (p *Pool) Run(command string) (string, error) {
 	c := p.get()
 	if c == nil {
@@ -217,7 +200,6 @@ func (p *Pool) Run(command string) (string, error) {
 	out, err := c.run(command)
 	var te tmuxError
 	if err != nil && !errors.As(err, &te) {
-		// A broken connection (a timeout closes it): drop it.
 		c.close()
 		p.mu.Lock()
 		if p.c == c {
@@ -229,8 +211,6 @@ func (p *Pool) Run(command string) (string, error) {
 	return out, err
 }
 
-// Table looks the key table up over the control connection, and with
-// fallback when there is none.
 func (p *Pool) Table(fallback TableFunc) TableFunc {
 	return func(client string) (string, error) {
 		out, err := p.Run(`list-clients -F "` + ClientFormat + `"`)
@@ -241,7 +221,6 @@ func (p *Pool) Table(fallback TableFunc) TableFunc {
 	}
 }
 
-// Close ends the connection.
 func (p *Pool) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()

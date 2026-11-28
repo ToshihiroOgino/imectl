@@ -56,8 +56,6 @@ type prefixCmd struct {
 }
 
 func (c *prefixCmd) Run() error {
-	// A running watcher does the work if there is one; it keeps a
-	// single tmux connection instead of starting tmux per poll.
 	if !prefix.Notify(c.Socket, c.Client) {
 		prefix.Session(c.Client, tmuxctl.SpawnTable(tmuxctl.Client{Socket: c.Socket}))
 	}

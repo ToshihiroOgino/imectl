@@ -15,23 +15,17 @@ import (
 )
 
 const (
-	pollInterval    = 100 * time.Millisecond // IME state check (in-process, cheap)
-	sessionInterval = 2 * time.Second        // look for new sessions and for server exit
-	maxFailures     = 3                      // consecutive failed scans before giving up
+	pollInterval    = 100 * time.Millisecond
+	sessionInterval = 2 * time.Second
+	maxFailures     = 3
 )
 
-// pollWait is the polling state source: it reads the IME state, then sleeps
-// at most pollInterval.
 func pollWait(d time.Duration) string {
 	state, _ := inputmode.State()
 	time.Sleep(min(d, pollInterval))
 	return state
 }
 
-// openLock opens the lock file next to the executable, which is private to
-// the user who installed it; the shared temporary directory is only the
-// fallback for an executable in a read-only place. All watchers of one
-// executable therefore use the same file.
 func openLock(name string) (*os.File, error) {
 	var dirs []string
 	if exe, err := os.Executable(); err == nil {
@@ -48,13 +42,6 @@ func openLock(name string) (*os.File, error) {
 	return nil, err
 }
 
-// runWatch runs one resident watcher per socket. tmux runs `run-shell -b` once
-// per server start, so a file lock keeps a leftover watcher of a previous
-// server from running alongside the new one: the new watcher waits for the
-// lock, and the old one exits when its server stops answering.
-//
-// newWait runs once the lock is held and returns the state source: wait blocks
-// for at most d (less if the state changes) and returns the current IME state.
 func runWatch(socket string, newWait func() func(d time.Duration) string) error {
 	name := "imectl-watch"
 	if socket != "" {
@@ -81,17 +68,14 @@ func runWatch(socket string, newWait func() func(d time.Duration) string) error 
 		state := wait(min(time.Until(nextAlive), time.Until(nextScan)))
 		now := time.Now()
 		if state != last {
-			// Notify tmux only when the mode changes.
 			last = state
 			known = push(tmux, state, known, true)
 			nextScan = now.Add(sessionInterval)
 		} else if now.After(nextScan) {
-			// New sessions have no @imectl yet; send the current mode to them only.
 			known = push(tmux, state, known, false)
 			nextScan = now.Add(sessionInterval)
 		}
 		if now.After(nextAlive) {
-			// Stop once the server has stopped answering.
 			nextAlive = now.Add(sessionInterval)
 			if _, err := tmux.Sessions(); err == nil {
 				failures = 0

@@ -11,6 +11,11 @@ version=${IMECTL_VERSION:-v$(tr -d '[:space:]' <"$root/version.txt")}
 data=${XDG_DATA_HOME:-$HOME/.local/share}/imectl
 bin=$data/$version/imectl
 
+if [ "${1:-}" = --cached ]; then
+	[ -x "$bin" ]
+	exit
+fi
+
 download() {
 	os=$(uname -s | tr '[:upper:]' '[:lower:]')
 	case $(uname -m) in

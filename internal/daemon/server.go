@@ -42,18 +42,22 @@ func ownedByMe(fi os.FileInfo) bool {
 	return ok && int(st.Uid) == os.Getuid()
 }
 
-func socketPath(socket string) (string, error) {
+func runtimePath(kind string, pid int, ext string) (string, error) {
 	d, err := socketDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, instanceName("imectl-prefix", socket)+".sock"), nil
+	return filepath.Join(d, fmt.Sprintf("imectl-%s-%d.%s", kind, pid, ext)), nil
+}
+
+func socketPath(pid int) (string, error) {
+	return runtimePath("prefix", pid, "sock")
 }
 
 const maxSocketPath = 104
 
-func serve(socket string) (stop func()) {
-	path, err := socketPath(socket)
+func serve(pid int, socket string) (stop func()) {
+	path, err := socketPath(pid)
 	if err == nil && len(path) >= maxSocketPath {
 		err = fmt.Errorf("%s is too long for a Unix socket", path)
 	}
@@ -116,8 +120,8 @@ func serve(socket string) (stop func()) {
 	}
 }
 
-func notify(socket, client string) bool {
-	path, err := socketPath(socket)
+func notify(pid int, client string) bool {
+	path, err := socketPath(pid)
 	if err != nil {
 		return false
 	}
@@ -132,7 +136,8 @@ func notify(socket, client string) bool {
 }
 
 func Prefix(socket, client string) {
-	if !notify(socket, client) {
-		session(client, tmuxctl.SpawnTable(tmuxctl.Client{Socket: socket}), systemIME)
+	if pid, err := serverPID(socket); err == nil && notify(pid, client) {
+		return
 	}
+	session(client, tmuxctl.SpawnTable(tmuxctl.Client{Socket: socket}), systemIME)
 }

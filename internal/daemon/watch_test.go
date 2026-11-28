@@ -3,37 +3,36 @@
 package daemon
 
 import (
-	"os"
+	"context"
+	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 )
 
-func TestAcquireLockKeepsOneOwnerAndOneSuccessor(t *testing.T) {
-	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	owner, err := acquireLock("t")
+func TestAcquireLockAllowsOneOwner(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.lock")
+	owner, err := acquireLock(path)
 	if err != nil || owner == nil {
 		t.Fatalf("owner = %v, %v", owner, err)
 	}
-	successor := make(chan *os.File)
-	go func() {
-		lock, err := acquireLock("t")
-		if err != nil {
-			t.Error(err)
-		}
-		successor <- lock
-	}()
-	time.Sleep(100 * time.Millisecond)
-	if extra, err := acquireLock("t"); err != nil || extra != nil {
-		t.Errorf("third watcher = %v, %v, want none", extra, err)
+	defer owner.Close()
+	if extra, err := acquireLock(path); err != nil || extra != nil {
+		t.Errorf("second watcher = %v, %v, want none", extra, err)
 	}
-	owner.Close()
-	select {
-	case lock := <-successor:
-		if lock == nil {
-			t.Fatal("successor got no lock")
-		}
-		lock.Close()
-	case <-time.After(time.Second):
-		t.Fatal("successor did not take over")
+}
+
+func TestWaitForExit(t *testing.T) {
+	cmd := exec.Command("sleep", "0.1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	go cmd.Wait()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*aliveInterval)
+	defer cancel()
+	start := time.Now()
+	waitForExit(ctx, cmd.Process.Pid)
+	if ctx.Err() != nil {
+		t.Errorf("still waiting after %v", time.Since(start))
 	}
 }

@@ -10,15 +10,15 @@ import (
 
 func TestNotifyWithoutServer(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	if notify("none", "client-1") {
+	if notify(1, "client-1") {
 		t.Error("Notify succeeded with no server")
 	}
 }
 
 func TestServeCreatesAndRemovesSocket(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", shortTempDir(t))
-	stop := serve("t")
-	path, err := socketPath("t")
+	stop := serve(1, "t")
+	path, err := socketPath(1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,8 +45,8 @@ func TestSocketDirIsPrivateWithoutXDG(t *testing.T) {
 }
 
 func TestServeWithTooLongPathFallsBack(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	serve(strings.Repeat("x", 120))()
+	t.Setenv("XDG_RUNTIME_DIR", "/tmp/"+strings.Repeat("x", 120))
+	serve(1, "t")()
 }
 
 func shortTempDir(t *testing.T) string {

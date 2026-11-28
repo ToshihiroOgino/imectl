@@ -9,10 +9,6 @@ type tmuxCommands struct {
 	Watch  watchCmd  `cmd:"" help:"Stay resident, keep the tmux user option @imectl updated, and run the sessions that the prefix command hands over."`
 }
 
-type socketFlag struct {
-	Socket string `short:"L" help:"tmux socket name (default socket if empty)."`
-}
-
 type prefixCmd struct {
 	socketFlag
 	Client string `arg:"" help:"tmux client name."`
@@ -21,12 +17,4 @@ type prefixCmd struct {
 func (c *prefixCmd) Run() error {
 	daemon.Prefix(c.Socket, c.Client)
 	return nil
-}
-
-type watchCmd struct {
-	socketFlag
-}
-
-func (c *watchCmd) Run() error {
-	return daemon.Watch(c.Socket)
 }

@@ -124,7 +124,7 @@ func dialControl(socket string) (*ctlConn, error) {
 	if socket != "" {
 		args = append([]string{"-L", socket}, args...)
 	}
-	cmd := exec.Command("tmux", args...)
+	cmd := exec.Command(binary, args...)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

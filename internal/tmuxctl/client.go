@@ -1,6 +1,12 @@
 package tmuxctl
 
-import "os/exec"
+import (
+	"context"
+	"os/exec"
+	"time"
+)
+
+const commandTimeout = 5 * time.Second
 
 type Client struct {
 	Socket string
@@ -10,7 +16,10 @@ func (c Client) Run(args ...string) (string, error) {
 	if c.Socket != "" {
 		args = append([]string{"-L", c.Socket}, args...)
 	}
-	cmd := exec.Command("tmux", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binary, args...)
+	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
 	return string(out), err
 }

@@ -34,13 +34,13 @@ set -g focus-events on
 
 ```lua
 vim.pack.add({ "https://github.com/ToshihiroOgino/imectl" })
-require("imectl").setup({ restore = false })
+require("imectl").setup()
 ```
 
 [lazy.nvim](https://github.com/folke/lazy.nvim):
 
 ```lua
-{ "ToshihiroOgino/imectl", opts = { restore = false } }
+{ "ToshihiroOgino/imectl", opts = {} }
 ```
 
 | オプション     | 既定値  | 説明                                                 |

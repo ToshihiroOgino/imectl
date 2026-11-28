@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/ToshihiroOgino/imectl/compare/v0.2.0...v0.3.0) (2026-11-28)
+
+
+### Features
+
+* support the IME mode and prefix switching on psmux ([#11](https://github.com/ToshihiroOgino/imectl/issues/11)) ([ff29979](https://github.com/ToshihiroOgino/imectl/commit/ff29979b7c02183cb992d529f6efb8d67121e3cc))
+
 ## [0.2.0](https://github.com/ToshihiroOgino/imectl/compare/v0.1.0...v0.2.0) (2026-11-28)
 
 

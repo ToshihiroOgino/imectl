@@ -4,7 +4,7 @@ package daemon
 
 import (
 	"os"
-	"strings"
+	"path/filepath"
 	"testing"
 )
 
@@ -31,10 +31,10 @@ func TestServeCreatesAndRemovesSocket(t *testing.T) {
 	}
 }
 
-func TestSocketDirIsPrivateWithoutXDG(t *testing.T) {
+func TestRuntimeDirIsPrivateWithoutXDG(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	t.Setenv("TMPDIR", shortTempDir(t))
-	d, err := socketDir()
+	d, err := runtimeDir()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,9 +44,13 @@ func TestSocketDirIsPrivateWithoutXDG(t *testing.T) {
 	}
 }
 
-func TestServeWithTooLongPathFallsBack(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", "/tmp/"+strings.Repeat("x", 120))
-	serve(1, "t")()
+func TestRuntimeDirSkipsUnusableXDG(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	t.Setenv("XDG_RUNTIME_DIR", missing)
+	t.Setenv("TMPDIR", shortTempDir(t))
+	if d, err := runtimeDir(); err != nil || d == missing {
+		t.Errorf("runtimeDir = %q, %v", d, err)
+	}
 }
 
 func shortTempDir(t *testing.T) string {

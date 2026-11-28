@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"syscall"
 	"time"
 
@@ -17,6 +18,25 @@ import (
 const aliveInterval = 2 * time.Second
 
 func acquireLock(path string) (*os.File, error) {
+	for {
+		lock, err := tryLock(path)
+		if err != nil || lock == nil || isFileAt(lock, path) {
+			return lock, err
+		}
+		lock.Close()
+	}
+}
+
+func isFileAt(file *os.File, path string) bool {
+	opened, err := file.Stat()
+	if err != nil {
+		return false
+	}
+	current, err := os.Stat(path)
+	return err == nil && os.SameFile(opened, current)
+}
+
+func tryLock(path string) (*os.File, error) {
 	lock, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
@@ -36,7 +56,7 @@ func Watch(socket string) error {
 	if err != nil {
 		return fmt.Errorf("find the tmux server: %w", err)
 	}
-	path, err := runtimePath("watch", pid, "lock")
+	path, err := lockPath(pid)
 	if err != nil {
 		return err
 	}
@@ -45,10 +65,11 @@ func Watch(socket string) error {
 		return err
 	}
 	defer lock.Close()
+	defer os.Remove(path)
 
 	defer serve(pid, socket)()
 	tmux := tmuxctl.Client{Socket: socket}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 	go func() {
 		waitForExit(ctx, pid)
@@ -59,9 +80,6 @@ func Watch(socket string) error {
 		if symbol := state.Symbol(); symbol != last && tmux.SetGlobalOption("@imectl", symbol) == nil {
 			last = symbol
 		}
-	}
-	if !processAlive(pid) {
-		os.Remove(path)
 	}
 	return nil
 }

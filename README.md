@@ -66,7 +66,7 @@ make build
 ./bin/imectl watch      # keep tmux @imectl updated
 ```
 
-On Linux and macOS, `imectl prefix` hands the work to the running `imectl watch` over a Unix socket (`$XDG_RUNTIME_DIR/imectl-prefix-<server pid>.sock`, or a private `imectl-<uid>` directory under the temporary directory). The watcher keeps one `tmux -C` connection and asks it for the client's key table while the prefix is active, so no tmux process starts per poll. Without a watcher or a control connection, `imectl prefix` polls `tmux list-clients` itself.
+On Linux and macOS, `imectl prefix` hands the work to the running `imectl watch` over a Unix socket (`$XDG_RUNTIME_DIR/imectl-prefix-<server pid>.sock`, or a private `imectl-<uid>` directory under the temporary directory when it is unusable). The watcher keeps one `tmux -C` connection and asks it for the client's key table while the prefix is active, so no tmux process starts per poll. Without a watcher or a control connection, `imectl prefix` polls `tmux list-clients` itself.
 
 ### Layout
 

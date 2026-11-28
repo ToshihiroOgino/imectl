@@ -19,8 +19,8 @@ import (
 	"github.com/ToshihiroOgino/imectl/internal/tmuxctl"
 )
 
-func socketDir() (string, error) {
-	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
+func runtimeDir() (string, error) {
+	if d := os.Getenv("XDG_RUNTIME_DIR"); usableDir(d) {
 		return d, nil
 	}
 	d := filepath.Join(os.TempDir(), fmt.Sprintf("imectl-%d", os.Getuid()))
@@ -42,16 +42,25 @@ func ownedByMe(fi os.FileInfo) bool {
 	return ok && int(st.Uid) == os.Getuid()
 }
 
-func runtimePath(kind string, pid int, ext string) (string, error) {
-	d, err := socketDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(d, fmt.Sprintf("imectl-%s-%d.%s", kind, pid, ext)), nil
+func usableDir(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.IsDir() && fi.Mode().Perm()&0o200 != 0 && ownedByMe(fi)
 }
 
 func socketPath(pid int) (string, error) {
-	return runtimePath("prefix", pid, "sock")
+	d, err := runtimeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, fmt.Sprintf("imectl-prefix-%d.sock", pid)), nil
+}
+
+func lockPath(pid int) (string, error) {
+	d, err := runtimeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, fmt.Sprintf("imectl-watch-%d.lock", pid)), nil
 }
 
 const maxSocketPath = 104

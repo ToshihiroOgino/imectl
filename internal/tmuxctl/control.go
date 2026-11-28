@@ -119,12 +119,15 @@ func (c *ctlConn) close() {
 	}
 }
 
-func dialControl(socket string) (*ctlConn, error) {
+func dialControl(socket, target string) (*ctlConn, error) {
 	args := []string{"-N", "-C", "attach"}
+	if target != "" {
+		args = append(args, "-t", target)
+	}
 	if socket != "" {
 		args = append([]string{"-L", socket}, args...)
 	}
-	cmd := exec.Command("tmux", args...)
+	cmd := exec.Command(binary, args...)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -155,6 +158,7 @@ func dialControl(socket string) (*ctlConn, error) {
 
 type Pool struct {
 	Socket  string
+	Target  string
 	mu      sync.Mutex
 	c       *ctlConn
 	dialing bool
@@ -178,7 +182,7 @@ func (p *Pool) get() *ctlConn {
 	p.dialing = true
 	p.mu.Unlock()
 
-	c, err := dialControl(p.Socket)
+	c, err := dialControl(p.Socket, p.Target)
 
 	p.mu.Lock()
 	defer p.mu.Unlock()

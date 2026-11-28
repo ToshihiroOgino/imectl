@@ -3,9 +3,12 @@
 package inputmode
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -19,6 +22,7 @@ const (
 	imeCmodeNative       = 0x0001
 	smtoAbortIfHung      = 0x0002
 	timeoutMs            = 50
+	pollInterval         = 100 * time.Millisecond
 )
 
 var (
@@ -71,6 +75,22 @@ func Restore(token Token) error {
 		return fmt.Errorf("bad token %q", token)
 	}
 	return apply(open, mode)
+}
+
+func Watch(ctx context.Context) iter.Seq[State] {
+	return func(yield func(State) bool) {
+		ticker := time.NewTicker(pollInterval)
+		defer ticker.Stop()
+		for ctx.Err() == nil {
+			if state, _ := Get(); !yield(state) {
+				return
+			}
+			select {
+			case <-ctx.Done():
+			case <-ticker.C:
+			}
+		}
+	}
 }
 
 func apply(open, mode uintptr) error {

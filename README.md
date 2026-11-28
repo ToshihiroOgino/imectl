@@ -4,18 +4,27 @@ IME の入力モードを読み取り、切り替えるツールです。
 
 ## 対応環境
 
-- Windows (`get` と `set` のみ)
+- Windows (`get`、`set`、`watch`)
 - macOS
 - Linux (`fcitx5-remote` と `dbus-monitor` が必要)
 
-## tmux
+## tmux / psmux
 
 - ステータスバーにIMEのモードを表示する
 - コマンド入力中は半角英数入力に切り替え、終わったら元に戻す
 
-tmux 3.2 以上、[TPM](https://github.com/tmux-plugins/tpm) が必要です。
+tmux ([TPM](https://github.com/tmux-plugins/tpm)、tmux 3.2 以上):
 
 このプラグインの有効化は `prefix` を参照または設定するプラグインよりも後に書いてください。
+
+```tmux
+set -g @plugin 'ToshihiroOgino/imectl'
+set -ag status-right ' #{@imectl}'
+# Neovim フォーカス時の IME 切り替えに必要
+set -g focus-events on
+```
+
+psmux ([ppm](https://github.com/psmux/psmux-plugins/tree/main/ppm)、Windows):
 
 ```tmux
 set -g @plugin 'ToshihiroOgino/imectl'
@@ -76,6 +85,6 @@ imectl set ja
 # tmux の prefix 入力中は英数にして、終わったら元に戻す
 imectl prefix <tmux-client-name>
 
-# tmux の @imectl を更新し続ける
+# tmux / psmux の @imectl を更新し続ける
 imectl watch
 ```

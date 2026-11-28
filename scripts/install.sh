@@ -42,7 +42,9 @@ download() {
 }
 
 if [ ! -x "$bin" ] && ! download; then
-	bin=$(ls -d "$data"/v*/imectl 2>/dev/null | sort -V | tail -n 1)
+	bin=$(for file in "$data"/v*/imectl; do
+		if [ -x "$file" ]; then printf '%s\n' "$file"; fi
+	done | sort -V | tail -n 1)
 	[ -n "$bin" ] || exit 1
 	echo "imectl: failed to download $version, using $bin" >&2
 fi

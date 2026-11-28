@@ -26,6 +26,8 @@ jobs:
         run: brew install tmux
       - if: runner.os == 'Linux'
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - if: runner.os == 'Linux'
+        run: shellcheck imectl.tmux scripts/*.sh
       - run: go vet ./...
       - run: go test ./...
       - shell: bash

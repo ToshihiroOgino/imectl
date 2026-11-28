@@ -21,7 +21,7 @@ local function register(bin, opts)
 	local saved
 
 	local function run(...)
-		vim.system({ bin, ... }, {}, function() end)
+		pcall(vim.system, { bin, ... }, {}, function() end)
 	end
 	local function restore_enabled()
 		if vim.b.imectl_restore ~= nil then
@@ -41,7 +41,7 @@ local function register(bin, opts)
 				run("set", "en")
 				return
 			end
-			vim.system({ bin, "get" }, { text = true }, function(res)
+			pcall(vim.system, { bin, "get" }, { text = true }, function(res)
 				local state = vim.trim(res.stdout or "")
 				if state == "ja" or state == "en" then
 					saved = state
@@ -82,7 +82,17 @@ function M.setup(opts)
 				vim.notify("imectl: failed to install\n" .. (res.stderr or ""), vim.log.levels.WARN)
 				return
 			end
-			register(vim.trim(res.stdout), opts)
+			local bin = vim.trim(res.stdout)
+			local ok = pcall(vim.system, { bin, "get" }, {}, function(get)
+				if get.code == 0 then
+					vim.schedule(function()
+						register(bin, opts)
+					end)
+				end
+			end)
+			if not ok then
+				vim.notify("imectl: cannot run " .. bin, vim.log.levels.WARN)
+			end
 		end)
 	end)
 end

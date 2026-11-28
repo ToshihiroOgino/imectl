@@ -35,6 +35,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - if: runner.os != 'Windows'
-        run: '"$(./scripts/install.sh)" --help'
+        run: "\"$(./scripts/install.sh)\" --help"
       - if: runner.os == 'Windows'
-        run: '& (./scripts/install.ps1) --help'
+        run: "& (./scripts/install.ps1) --help"

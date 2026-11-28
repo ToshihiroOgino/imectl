@@ -2,13 +2,59 @@
 
 Reads and switches the IME mode. Shows it in the tmux status bar, and switches to alphanumeric input while the tmux prefix (Ctrl+b) is active and restores it afterwards.
 
-## Build
+The plugins download the binary of the release named in `version.txt` into `$XDG_DATA_HOME/imectl` (default `~/.local/share/imectl`) and verify its checksum. Set `IMECTL_BIN` to use another binary.
+
+## tmux
+
+Needs tmux 3.2 or later, curl and [TPM](https://github.com/tmux-plugins/tpm).
+
+```tmux
+set -g @plugin 'ToshihiroOgino/imectl'
+set -g status-right '#{@imectl}'
+```
+
+Press `prefix + I` to install and `prefix + U` to update. A new watcher takes over after the tmux server restarts.
+
+The plugin keeps your `prefix` key: it switches to alphanumeric input while the prefix is active and restores the mode afterwards. `#{@imectl}` shows `あ`, `A` or `?`.
+
+## Neovim
+
+Switches to alphanumeric input outside Insert mode.
+
+With `vim.pack` (Neovim 0.12 or later):
+
+```lua
+vim.pack.add({ "https://github.com/ToshihiroOgino/imectl" })
+require("imectl").setup({ restore = false })
+```
+
+Update with `:lua vim.pack.update({ "imectl" })`, confirm with `:write`, then restart.
+
+With [lazy.nvim](https://github.com/folke/lazy.nvim) (Neovim 0.10 or later):
+
+```lua
+{ "ToshihiroOgino/imectl", opts = { restore = false } }
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `restore` | `false` | Restore the previous mode on entering Insert mode. `vim.b.imectl_restore` overrides it per buffer. |
+
+## Platforms
+
+- Windows (`get` and `set` only; no tmux support)
+- macOS
+- Linux (fcitx5; needs fcitx5-remote and dbus-monitor)
+
+## Development
+
+### Build
 
 ```sh
 make build
 ```
 
-## Run
+### Run
 
 ```sh
 ./bin/imectl            # print the mode once: ja, en or ? (same as `get`; `get -s` prints あ, A or ?)
@@ -18,29 +64,11 @@ make build
 ./bin/imectl watch      # keep tmux @imectl updated
 ```
 
-## tmux
-
-```tmux
-run-shell -b '/path/to/imectl watch'
-set -g prefix None
-bind C-b send-keys C-b
-bind -n C-b run-shell -b '/path/to/imectl prefix "#{client_name}"' \; switch-client -T prefix
-set -g status-right '#{@imectl}'
-```
-
 On Linux and macOS, `imectl prefix` hands the work to the running `imectl watch` over a Unix socket (`$XDG_RUNTIME_DIR/imectl-prefix[-socket].sock`, or a private `imectl-<uid>` directory under the temporary directory). The watcher keeps one `tmux -C` connection and asks it for the client's key table while the prefix is active, so no tmux process starts per poll. Without a watcher or a control connection, `imectl prefix` polls `tmux list-clients` itself.
 
-## Layout
+### Layout
 
 - `internal/inputmode`: reads, switches and watches the IME mode, one implementation per platform.
 - `internal/tmuxctl`: runs tmux commands, per call (`Client`) or over one control-mode connection (`Pool`), and parses `list-clients`.
 - `internal/daemon`: the watcher that keeps tmux `@imectl` updated, the prefix session, and the socket between them (Linux and macOS).
 - `internal/cli`: the command line.
-
-## Platforms
-
-- Windows (`get` and `set` only; no tmux support)
-- macOS
-- Linux (fcitx5; needs fcitx5-remote and dbus-monitor)
-
-tmux support needs tmux 3.2 or later.

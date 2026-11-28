@@ -1,0 +1,90 @@
+local M = {}
+
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+
+local function install_command()
+	if vim.fn.has("win32") == 1 then
+		return {
+			"powershell",
+			"-NoProfile",
+			"-ExecutionPolicy",
+			"Bypass",
+			"-File",
+			root .. "/scripts/install.ps1",
+		}
+	end
+	return { root .. "/scripts/install.sh" }
+end
+
+local function register(bin, opts)
+	local group = vim.api.nvim_create_augroup("imectl", { clear = true })
+	local saved
+
+	local function run(...)
+		vim.system({ bin, ... }, {}, function() end)
+	end
+	local function restore_enabled()
+		if vim.b.imectl_restore ~= nil then
+			return vim.b.imectl_restore
+		end
+		return opts.restore
+	end
+	local function in_insert()
+		return vim.fn.mode():match("^[iR]") ~= nil
+	end
+
+	vim.api.nvim_create_autocmd("InsertLeave", {
+		group = group,
+		callback = function()
+			if not restore_enabled() then
+				saved = nil
+				run("set", "en")
+				return
+			end
+			vim.system({ bin, "get" }, { text = true }, function(res)
+				local state = vim.trim(res.stdout or "")
+				if state == "ja" or state == "en" then
+					saved = state
+				end
+				vim.schedule(function()
+					if not in_insert() then
+						run("set", "en")
+					end
+				end)
+			end)
+		end,
+	})
+
+	vim.api.nvim_create_autocmd("InsertEnter", {
+		group = group,
+		callback = function()
+			if restore_enabled() and saved == "ja" then
+				run("set", "ja")
+			end
+		end,
+	})
+
+	vim.api.nvim_create_autocmd({ "CmdlineEnter", "CmdlineLeave" }, {
+		group = group,
+		callback = function()
+			if not in_insert() then
+				run("set", "en")
+			end
+		end,
+	})
+end
+
+function M.setup(opts)
+	opts = vim.tbl_extend("force", { restore = false }, opts or {})
+	vim.system(install_command(), { text = true }, function(res)
+		vim.schedule(function()
+			if res.code ~= 0 then
+				vim.notify("imectl: failed to install\n" .. (res.stderr or ""), vim.log.levels.WARN)
+				return
+			end
+			register(vim.trim(res.stdout), opts)
+		end)
+	end)
+end
+
+return M

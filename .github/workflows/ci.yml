@@ -28,3 +28,11 @@ jobs:
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - run: go vet ./...
       - run: go test ./...
+      - if: runner.os != 'Windows'
+        run: '"$(./scripts/install.sh)" --help'
+        env:
+          IMECTL_VERSION: v0.1.0
+      - if: runner.os == 'Windows'
+        run: '& (./scripts/install.ps1) --help'
+        env:
+          IMECTL_VERSION: v0.1.0

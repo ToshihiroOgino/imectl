@@ -6,7 +6,7 @@ IME の入力モードを読み取り、切り替えるツールです。
 
 - Windows (`get` と `set` のみ)
 - macOS
-- Linux (fcitx5。`fcitx5-remote` と `dbus-monitor` が必要)
+- Linux (`fcitx5-remote` と `dbus-monitor` が必要)
 
 ## tmux
 

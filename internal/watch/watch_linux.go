@@ -15,7 +15,7 @@ import (
 	"github.com/ToshihiroOgino/imectl/internal/inputmode"
 )
 
-func Run(socket string, _ uint32) error {
+func Run(socket string) error {
 	return runWatch(socket, func() func(time.Duration) string {
 		return newSignalSource().wait
 	})
@@ -76,7 +76,6 @@ func (s *signalSource) wait(d time.Duration) string {
 
 // A CurrentIM signal carries (description, name, language).
 func (s *signalSource) run() {
-	// Pdeathsig is tied to the thread that starts dbus-monitor, so keep this
 	runtime.LockOSThread()
 	for {
 		s.monitor()

@@ -60,24 +60,16 @@ func runWatch(socket string, newWait func() func(d time.Duration) string) error 
 	wait := newWait()
 	tmux := tmuxctl.Client{Socket: socket}
 	var last string
-	known := map[string]bool{}
 	failures := 0
 	nextAlive := time.Now().Add(sessionInterval)
-	nextScan := time.Now().Add(sessionInterval)
 	for {
-		state := wait(min(time.Until(nextAlive), time.Until(nextScan)))
-		now := time.Now()
-		if state != last {
+		state := wait(time.Until(nextAlive))
+		if state != last && tmux.SetGlobalOption("@imectl", state) == nil {
 			last = state
-			known = push(tmux, state, known, true)
-			nextScan = now.Add(sessionInterval)
-		} else if now.After(nextScan) {
-			known = push(tmux, state, known, false)
-			nextScan = now.Add(sessionInterval)
 		}
-		if now.After(nextAlive) {
+		if now := time.Now(); now.After(nextAlive) {
 			nextAlive = now.Add(sessionInterval)
-			if _, err := tmux.Sessions(); err == nil {
+			if tmux.Alive() {
 				failures = 0
 			} else if failures++; failures >= maxFailures {
 				return nil

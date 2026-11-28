@@ -64,11 +64,10 @@ func (c *prefixCmd) Run() error {
 
 type watchCmd struct {
 	socketFlag
-	ServerPID uint32 `name:"server-pid" hidden:""`
 }
 
 func (c *watchCmd) Run() error {
-	return watch.Run(c.Socket, c.ServerPID)
+	return watch.Run(c.Socket)
 }
 
 func Run() error {

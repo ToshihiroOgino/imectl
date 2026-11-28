@@ -1,4 +1,4 @@
-//go:build !windows && !darwin && !linux
+//go:build !darwin && !linux
 
 package watch
 
@@ -7,6 +7,6 @@ import (
 	"runtime"
 )
 
-func Run(string, uint32) error {
+func Run(string) error {
 	return fmt.Errorf("watch not supported on %s", runtime.GOOS)
 }

@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -8,22 +9,51 @@ import (
 	"github.com/ToshihiroOgino/imectl/internal/tmuxctl"
 )
 
-const prefixClients = `list-clients -F "#{client_key_table}"`
+const prefixClients = `list-clients -F "#{client_control_mode} #{client_key_table}"`
 
-type commandRunner func(command string) (string, error)
+var errNoClient = errors.New("no client is attached")
 
-// The control connection is a client too, so a session with a single client has nobody typing in it.
-func keyTable(run commandRunner) tmuxctl.TableFunc {
+func prefixFollower(follow func(name string)) func([]psmuxSession) {
+	var mu sync.Mutex
+	following := map[string]bool{}
+	return func(sessions []psmuxSession) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, s := range sessions {
+			if !s.attached || following[s.pid] {
+				continue
+			}
+			following[s.pid] = true
+			go func() {
+				defer func() {
+					mu.Lock()
+					defer mu.Unlock()
+					delete(following, s.pid)
+				}()
+				follow(s.name)
+			}()
+		}
+	}
+}
+
+func followSession(socket, name string) {
+	pool := &tmuxctl.Pool{Socket: socket, Target: name}
+	defer pool.Close()
+	followPrefix(keyTable(pool.Run), systemIME)
+}
+
+func keyTable(run func(command string) (string, error)) tmuxctl.TableFunc {
 	return func(string) (string, error) {
 		out, err := run(prefixClients)
 		if err != nil {
 			return "", err
 		}
-		tables := strings.Fields(out)
-		if len(tables) < 2 {
-			return "", errNoClient
+		for _, line := range strings.Split(out, "\n") {
+			if table, ok := strings.CutPrefix(strings.TrimSpace(line), "0 "); ok {
+				return table, nil
+			}
 		}
-		return tables[0], nil
+		return "", errNoClient
 	}
 }
 
@@ -44,31 +74,6 @@ func followPrefix(table tmuxctl.TableFunc, ime ime) {
 		}
 		if current == "prefix" && previous != "prefix" {
 			session("", seen, ime)
-		}
-	}
-}
-
-func prefixFollower(socket string) func([]psmuxSession) {
-	var mu sync.Mutex
-	following := map[string]bool{}
-	return func(sessions []psmuxSession) {
-		mu.Lock()
-		defer mu.Unlock()
-		for _, s := range sessions {
-			if !s.attached || following[s.name] {
-				continue
-			}
-			following[s.name] = true
-			go func(name string) {
-				pool := &tmuxctl.Pool{Socket: socket, Target: name}
-				defer func() {
-					pool.Close()
-					mu.Lock()
-					defer mu.Unlock()
-					delete(following, name)
-				}()
-				followPrefix(keyTable(pool.Run), systemIME)
-			}(s.name)
 		}
 	}
 }

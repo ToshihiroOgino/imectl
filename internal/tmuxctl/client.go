@@ -3,10 +3,18 @@ package tmuxctl
 import (
 	"context"
 	"os/exec"
+	"runtime"
 	"time"
 )
 
 const commandTimeout = 5 * time.Second
+
+var binary = func() string {
+	if runtime.GOOS == "windows" {
+		return "psmux"
+	}
+	return "tmux"
+}()
 
 type Client struct {
 	Socket string

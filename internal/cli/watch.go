@@ -1,5 +1,3 @@
-//go:build darwin || linux || windows
-
 package cli
 
 import "github.com/ToshihiroOgino/imectl/internal/daemon"

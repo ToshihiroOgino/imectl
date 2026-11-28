@@ -1,9 +1,9 @@
 $ErrorActionPreference = 'Stop'
 $session = $env:PSMUX_TARGET_SESSION
+if (-not $session) {
+	throw 'run this script from psmux'
+}
 try {
-	if (-not $session) {
-		throw 'run this script from psmux'
-	}
 	$bin = & (Join-Path $PSScriptRoot 'scripts/install.ps1')
 	& $bin watch --help | Out-Null
 	if ($LASTEXITCODE -ne 0) {

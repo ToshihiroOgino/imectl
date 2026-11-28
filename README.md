@@ -29,6 +29,8 @@ psmux ([ppm](https://github.com/psmux/psmux-plugins/tree/main/ppm)、Windows):
 ```tmux
 set -g @plugin 'ToshihiroOgino/imectl'
 set -ag status-right ' #{@imectl}'
+# Neovim フォーカス時の IME 切り替えに必要
+set -g focus-events on
 ```
 
 ## Neovim

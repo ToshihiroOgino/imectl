@@ -20,19 +20,19 @@ const (
 )
 
 func openLock(name string) (*os.File, error) {
-	var dirs []string
-	if exe, err := os.Executable(); err == nil {
-		dirs = append(dirs, filepath.Dir(exe))
-	}
-	dirs = append(dirs, os.TempDir())
-	var err error
-	for _, d := range dirs {
-		var f *os.File
-		if f, err = os.OpenFile(filepath.Join(d, name+".lock"), os.O_CREATE|os.O_RDWR, 0o600); err == nil {
-			return f, nil
+	data := os.Getenv("XDG_DATA_HOME")
+	if data == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, err
 		}
+		data = filepath.Join(home, ".local", "share")
 	}
-	return nil, err
+	dir := filepath.Join(data, "imectl")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	return os.OpenFile(filepath.Join(dir, name+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
 }
 
 func Watch(socket string) error {

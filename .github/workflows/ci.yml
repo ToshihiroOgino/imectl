@@ -28,3 +28,11 @@ jobs:
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - run: go vet ./...
       - run: go test ./...
+      - shell: bash
+        run: echo "IMECTL_VERSION=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq 'map(select(.assets != []))[0].tag_name')" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: runner.os != 'Windows'
+        run: '"$(./scripts/install.sh)" --help'
+      - if: runner.os == 'Windows'
+        run: '& (./scripts/install.ps1) --help'

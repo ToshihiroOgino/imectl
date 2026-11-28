@@ -47,11 +47,7 @@ func socketPath(socket string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	name := "imectl-prefix"
-	if socket != "" {
-		name += "-" + socket
-	}
-	return filepath.Join(d, name+".sock"), nil
+	return filepath.Join(d, instanceName("imectl-prefix", socket)+".sock"), nil
 }
 
 const maxSocketPath = 104

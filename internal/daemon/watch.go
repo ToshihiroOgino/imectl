@@ -36,11 +36,7 @@ func openLock(name string) (*os.File, error) {
 }
 
 func Watch(socket string) error {
-	name := "imectl-watch"
-	if socket != "" {
-		name += "-" + socket
-	}
-	lock, err := openLock(name)
+	lock, err := openLock(instanceName("imectl-watch", socket))
 	if err != nil {
 		return err
 	}

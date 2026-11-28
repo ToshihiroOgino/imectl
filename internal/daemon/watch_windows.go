@@ -54,5 +54,5 @@ func Watch(socket string) error {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	return publishStates(inputmode.Watch(ctx), tmuxctl.Client{Socket: socket}.Run, sessionsInterval)
+	return publishStates(inputmode.Watch(ctx), tmuxctl.Client{Socket: socket}.Run, sessionsInterval, prefixFollower(socket))
 }

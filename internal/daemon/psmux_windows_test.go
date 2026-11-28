@@ -8,10 +8,13 @@ import (
 	"github.com/ToshihiroOgino/imectl/internal/inputmode"
 )
 
+func ignoreSessions([]psmuxSession) {}
+
 func TestListSessions(t *testing.T) {
-	got, err := listSessions(func(...string) (string, error) { return "1\ta\r\n2\tb c\r\n", nil })
-	if err != nil || !slices.Equal(got, []string{"1\ta", "2\tb c"}) {
-		t.Errorf("listSessions = %q, %v", got, err)
+	got, err := listSessions(func(...string) (string, error) { return "1\t0\ta\r\n2\t1\tb c\r\n", nil })
+	want := []psmuxSession{{pid: "1", name: "a"}, {pid: "2", name: "b c", attached: true}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("listSessions = %v, %v, want %v", got, err, want)
 	}
 }
 
@@ -25,17 +28,18 @@ func TestPublisher(t *testing.T) {
 		targets = append(targets, args[3])
 		return "", nil
 	})
-	step := func(name, symbol string, sessions []string, want ...string) {
+	step := func(name, symbol string, sessions []psmuxSession, want ...string) {
 		targets = nil
 		publish(symbol, sessions)
 		if !slices.Equal(targets, want) {
 			t.Errorf("%s: set on %q, want %q", name, targets, want)
 		}
 	}
-	sessions := []string{"1\ta", "2\tb c"}
+	sessions := []psmuxSession{{pid: "1", name: "a"}, {pid: "2", name: "b c"}}
 	step("first", "A", sessions, "a", "b c")
 	step("unchanged", "A", sessions)
-	step("restarted session", "A", []string{"1\ta", "3\tb c"}, "b c")
+	step("attached", "A", []psmuxSession{{pid: "1", name: "a", attached: true}, sessions[1]})
+	step("restarted session", "A", []psmuxSession{sessions[0], {pid: "3", name: "b c"}}, "b c")
 	fail = true
 	step("failure", "あ", sessions)
 	fail = false
@@ -47,11 +51,11 @@ func TestPublishStatesKeepsTheLastKnownState(t *testing.T) {
 	states := slices.Values([]inputmode.State{inputmode.Native, inputmode.Unknown, inputmode.Alnum})
 	err := publishStates(states, func(args ...string) (string, error) {
 		if args[0] == "list-sessions" {
-			return "1\ta\n", nil
+			return "1\t0\ta\n", nil
 		}
 		symbols = append(symbols, args[len(args)-1])
 		return "", nil
-	}, 0)
+	}, 0, ignoreSessions)
 	if want := []string{"あ", "A"}; err != nil || !slices.Equal(symbols, want) {
 		t.Errorf("published %q, %v, want %q", symbols, err, want)
 	}
@@ -80,7 +84,7 @@ func TestPublishStatesGivesUpAfterRepeatedListFailures(t *testing.T) {
 				return "", nil
 			}
 			return "", errors.New("no server")
-		}, 0)
+		}, 0, ignoreSessions)
 		if err == nil || calls != c.wantCalls {
 			t.Errorf("%s: %d calls, %v, want %d", c.name, calls, err, c.wantCalls)
 		}

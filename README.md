@@ -28,7 +28,7 @@ On Linux and macOS, `imectl prefix` hands the work to the running `imectl watch`
 - `internal/tmuxctl`: runs tmux commands, per call (`Client`) or over one control-mode connection (`Pool`), and parses `list-clients`.
 - `internal/watch`: keeps tmux `@imectl` updated; per-platform change detection.
 - `internal/prefix`: the prefix session, and the socket that hands it to the watcher.
-- the main package: the command line.
+- `internal/cli`: the command line.
 
 ## Platforms
 

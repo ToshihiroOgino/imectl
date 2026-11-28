@@ -20,7 +20,7 @@ tmux 3.2 以上、[TPM](https://github.com/tmux-plugins/tpm) が必要です。
 ```tmux
 set -g @plugin 'ToshihiroOgino/imectl'
 set -ag status-right ' #{@imectl}'
-# Neovim のフォーカス切り替え時の動作に必要
+# Neovim フォーカス時の IME 切り替えに必要
 set -g focus-events on
 ```
 

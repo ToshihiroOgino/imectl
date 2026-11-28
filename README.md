@@ -1,76 +1,76 @@
 # imectl
 
-Reads and switches the IME mode. Shows it in the tmux status bar, and switches to alphanumeric input while the tmux prefix is active and restores it afterwards.
+IME の入力モードを読み取り、切り替えるツールです。tmux のステータスバーに状態を表示し、tmux の prefix 入力中は英数に切り替えて、終わったら元に戻します。
 
-The plugins download the binary of the release named in `version.txt` into `$XDG_DATA_HOME/imectl` (default `~/.local/share/imectl`) and verify its checksum. Set `IMECTL_BIN` to use another binary.
+プラグインは `version.txt` に書かれた版のバイナリを Releases から取得し、チェックサムを検証して `$XDG_DATA_HOME/imectl` (未設定なら `~/.local/share/imectl`) に置きます。別のバイナリを使う場合は `IMECTL_BIN` を指定してください。
 
 ## tmux
 
-Needs tmux 3.2 or later, curl and [TPM](https://github.com/tmux-plugins/tpm).
+tmux 3.2 以上、curl、[TPM](https://github.com/tmux-plugins/tpm) が必要です。
 
 ```tmux
 set -g @plugin 'ToshihiroOgino/imectl'
 set -ag status-right ' #{@imectl}'
 ```
 
-Put it after the other plugins. Press `prefix + I` to install and `prefix + U` to update. A new watcher takes over after the tmux server restarts.
+他のプラグインより後に書いてください。`prefix + I` で導入、`prefix + U` で更新します。更新後の監視プロセス (`watch`) は、tmux サーバーの再起動後に入れ替わります。
 
-The plugin keeps your `prefix` key: it switches to alphanumeric input while the prefix is active and restores the mode afterwards. `#{@imectl}` shows `あ`, `A` or `?`.
+`prefix` キーは設定したものをそのまま使います。prefix 入力中は英数に切り替え、終わったら元のモードに戻します。`#{@imectl}` には `あ`、`A`、`?` のいずれかが表示されます。
 
-The plugin sets `prefix` to `None`, so `#{client_prefix}` stays 0; use `#{==:#{client_key_table},prefix}` instead. `prefix2` is left as it is and does not switch the IME.
+プラグインは `prefix` を `None` にするため、`#{client_prefix}` は常に 0 になります。代わりに `#{==:#{client_key_table},prefix}` を使ってください。`prefix2` は変更せず、IME も切り替えません。
 
 ## Neovim
 
-Switches to alphanumeric input outside Insert mode.
+Insert モード以外では英数に切り替えます。
 
-With `vim.pack` (Neovim 0.12 or later):
+`vim.pack` を使う場合 (Neovim 0.12 以上):
 
 ```lua
 vim.pack.add({ "https://github.com/ToshihiroOgino/imectl" })
 require("imectl").setup({ restore = false })
 ```
 
-Update with `:lua vim.pack.update({ "imectl" })`, confirm with `:write`, then restart.
+更新は `:lua vim.pack.update({ "imectl" })` を実行し、`:write` で確定してから再起動します。
 
-With [lazy.nvim](https://github.com/folke/lazy.nvim) (Neovim 0.10 or later):
+[lazy.nvim](https://github.com/folke/lazy.nvim) を使う場合 (Neovim 0.10 以上):
 
 ```lua
 { "ToshihiroOgino/imectl", opts = { restore = false } }
 ```
 
-| Option | Default | Description |
+| オプション | 既定値 | 説明 |
 | --- | --- | --- |
-| `restore` | `false` | Restore the previous mode on entering Insert mode. `vim.b.imectl_restore` overrides it per buffer. |
+| `restore` | `false` | Insert モードに入るときに直前のモードへ戻します。`vim.b.imectl_restore` でバッファごとに上書きできます。 |
 
-## Platforms
+## 対応環境
 
-- Windows (`get` and `set` only; no tmux support)
+- Windows (`get` と `set` のみ。tmux には対応しません)
 - macOS
-- Linux (fcitx5; needs fcitx5-remote and dbus-monitor)
+- Linux (fcitx5。`fcitx5-remote` と `dbus-monitor` が必要)
 
-## Development
+## 開発
 
-### Build
+### ビルド
 
 ```sh
 make build
 ```
 
-### Run
+### 実行
 
 ```sh
-./bin/imectl            # print the mode once: ja, en or ? (same as `get`; `get -s` prints あ, A or ?)
-./bin/imectl set en     # alphanumeric input
-./bin/imectl set ja     # native (Japanese) input
-./bin/imectl prefix CLIENT  # alphanumeric until the tmux client leaves the prefix table, then restore
-./bin/imectl watch      # keep tmux @imectl updated
+./bin/imectl                # 現在のモードを表示: ja, en, ? (`get` と同じ。`get -s` は あ, A, ?)
+./bin/imectl set en         # 英数入力
+./bin/imectl set ja         # 日本語入力
+./bin/imectl prefix CLIENT  # tmux クライアントが prefix テーブルを抜けるまで英数にして、元に戻す
+./bin/imectl watch          # tmux の @imectl を更新し続ける
 ```
 
-On Linux and macOS, `imectl prefix` hands the work to the running `imectl watch` over a Unix socket (`$XDG_RUNTIME_DIR/imectl-prefix-<server pid>.sock`, or a private `imectl-<uid>` directory under the temporary directory when it is unusable). The watcher keeps one `tmux -C` connection and asks it for the client's key table while the prefix is active, so no tmux process starts per poll. Without a watcher or a control connection, `imectl prefix` polls `tmux list-clients` itself.
+Linux と macOS では、`imectl prefix` は Unix ソケット経由で実行中の `imectl watch` に処理を任せます。ソケットは `$XDG_RUNTIME_DIR/imectl-prefix-<サーバーPID>.sock` で、`XDG_RUNTIME_DIR` が使えない場合は一時ディレクトリ配下の専用ディレクトリ `imectl-<uid>` に作ります。`watch` は `tmux -C` の接続を 1 つ保ち、prefix 入力中はそこからキーテーブルを確認するため、確認のたびに tmux のプロセスは起動しません。`watch` や制御接続がない場合は、`imectl prefix` が自分で `tmux list-clients` を繰り返し実行します。
 
-### Layout
+### 構成
 
-- `internal/inputmode`: reads, switches and watches the IME mode, one implementation per platform.
-- `internal/tmuxctl`: runs tmux commands, per call (`Client`) or over one control-mode connection (`Pool`), and parses `list-clients`.
-- `internal/daemon`: the watcher that keeps tmux `@imectl` updated, the prefix session, and the socket between them (Linux and macOS).
-- `internal/cli`: the command line.
+- `internal/inputmode`: IME のモードの読み取り、切り替え、監視。実装はプラットフォームごと
+- `internal/tmuxctl`: tmux コマンドの実行 (都度実行の `Client` と、制御モード接続を使う `Pool`) と、`list-clients` の解析
+- `internal/daemon`: tmux の `@imectl` を更新する監視プロセス、prefix の処理、両者をつなぐソケット (Linux と macOS)
+- `internal/cli`: コマンドライン

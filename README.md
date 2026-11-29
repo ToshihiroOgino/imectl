@@ -4,7 +4,7 @@ IME の入力モードを読み取り、切り替えるツールです。
 
 ## 対応環境
 
-- Windows (`get`、`set`、`watch`)
+- Windows
 - macOS
 - Linux (`fcitx5-remote` と `dbus-monitor` が必要)
 

@@ -4,7 +4,7 @@ if (-not $session) {
 	throw 'run this script from psmux'
 }
 try {
-	$bin = & (Join-Path $PSScriptRoot 'scripts/install.ps1')
+	$bin = & (Join-Path $PSScriptRoot 'install.ps1')
 	& $bin watch --help | Out-Null
 	if ($LASTEXITCODE -ne 0) {
 		throw "$bin does not support watch"

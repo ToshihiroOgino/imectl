@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/ToshihiroOgino/imectl/compare/v0.3.0...v0.3.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* download the binary into the plugin directory ([#15](https://github.com/ToshihiroOgino/imectl/issues/15)) ([511e288](https://github.com/ToshihiroOgino/imectl/commit/511e28814014687e65e1a15f32a95e7aff4e61c0))
+
 ## [0.3.0](https://github.com/ToshihiroOgino/imectl/compare/v0.2.0...v0.3.0) (2026-11-28)
 
 

@@ -2,6 +2,10 @@
 
 IME の入力モードを読み取り、切り替えるツールです。
 
+| Before                                      | After                                      |
+| ------------------------------------------- | ------------------------------------------ |
+| ![imectl なしの tmux](img/tmux_default.gif) | ![imectl ありの tmux](img/tmux_imectl.gif) |
+
 ## 対応環境
 
 - Windows
@@ -56,35 +60,3 @@ require("imectl").setup()
 | -------------- | ------- | ---------------------------------------------------- |
 | `restore`      | `false` | Insert モードに戻るとき、直前の IME の状態を復元する |
 | `focus_gained` | `true`  | フォーカス時に英数にする                             |
-
-## 開発
-
-### ビルド
-
-```sh
-make build
-```
-
-### 実行
-
-```sh
-# ヘルプを表示
-imectl help
-
-# 現在の IME の入力モードを取得: ja, en, ?
-imectl
-imectl get
-
-# 現在の IME の入力モードを取得: あ, A, ?
-imectl get -s
-
-# 英数入力 / 日本語入力に切り替える
-imectl set en
-imectl set ja
-
-# tmux の prefix 入力中は英数にして、終わったら元に戻す
-imectl prefix <tmux-client-name>
-
-# tmux / psmux の @imectl を更新し続ける
-imectl watch
-```

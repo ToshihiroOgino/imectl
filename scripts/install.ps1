@@ -9,8 +9,7 @@ if ($env:IMECTL_BIN) {
 
 $root = Split-Path -Parent $PSScriptRoot
 $version = if ($env:IMECTL_VERSION) { $env:IMECTL_VERSION } else { 'v' + (Get-Content (Join-Path $root 'version.txt') -Raw).Trim() }
-$dataHome = if ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { Join-Path $HOME '.local/share' }
-$data = Join-Path $dataHome 'imectl'
+$data = Join-Path $root 'bin'
 $bin = Join-Path $data "$version/imectl.exe"
 
 if (-not (Test-Path $bin)) {

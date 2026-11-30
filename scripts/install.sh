@@ -8,7 +8,7 @@ fi
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 version=${IMECTL_VERSION:-v$(tr -d '[:space:]' <"$root/version.txt")}
-data=${XDG_DATA_HOME:-$HOME/.local/share}/imectl
+data=$root/bin
 bin=$data/$version/imectl
 
 if [ "${1:-}" = --cached ]; then

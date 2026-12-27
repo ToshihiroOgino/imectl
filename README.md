@@ -61,3 +61,4 @@ require("imectl").setup()
 | -------------- | ------- | ---------------------------------------------------- |
 | `restore`      | `false` | Insert モードに戻るとき、直前の IME の状態を復元する |
 | `focus_gained` | `true`  | フォーカス時に英数にする                             |
+| `normal_esc`   | `true`  | Normal モードで `Esc` を押したときに英数にする       |

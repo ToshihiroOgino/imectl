@@ -19,9 +19,15 @@ end
 local function register(bin, opts)
 	local group = vim.api.nvim_create_augroup("imectl", { clear = true })
 	local saved
+	local saving = false
 
 	local function run(...)
 		pcall(vim.system, { bin, ... }, {}, function() end)
+	end
+	local function switch_to_en()
+		if not saving then
+			run("set", "en")
+		end
 	end
 	local function restore_enabled()
 		if vim.b.imectl_restore ~= nil then
@@ -41,7 +47,8 @@ local function register(bin, opts)
 				run("set", "en")
 				return
 			end
-			pcall(vim.system, { bin, "get" }, { text = true }, function(res)
+			saving = pcall(vim.system, { bin, "get" }, { text = true }, function(res)
+				saving = false
 				local state = vim.trim(res.stdout or "")
 				if state == "ja" or state == "en" then
 					saved = state
@@ -68,7 +75,7 @@ local function register(bin, opts)
 		group = group,
 		callback = function()
 			if not in_insert() then
-				run("set", "en")
+				switch_to_en()
 			end
 		end,
 	})
@@ -76,7 +83,7 @@ local function register(bin, opts)
 	local function on_normal_esc(_, typed)
 		local esc = vim.keycode("<Esc>")
 		if (typed == esc or typed == esc .. esc) and vim.fn.mode() == "n" then
-			run("set", "en")
+			switch_to_en()
 		end
 	end
 	if opts.normal_esc then
@@ -88,7 +95,7 @@ local function register(bin, opts)
 			group = group,
 			callback = function()
 				if not vim.fn.mode():match("^[iRtc]") then
-					run("set", "en")
+					switch_to_en()
 				end
 			end,
 		})

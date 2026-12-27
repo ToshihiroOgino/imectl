@@ -99,6 +99,26 @@ local tests = {
 			t.expect({ "en", "ja" })
 		end,
 	},
+	{
+		"restore = true restores ja after pressing Esc twice",
+		{ restore = true },
+		function(t)
+			t.input("i<Esc><Esc>")
+			t.expect({ "en" })
+			t.input("i")
+			t.expect({ "en", "ja" })
+		end,
+	},
+	{
+		"restore = true restores ja after entering the command line right away",
+		{ restore = true },
+		function(t)
+			t.input("i<Esc>:<Esc>")
+			t.expect({ "en" })
+			t.input("i")
+			t.expect({ "en", "ja" })
+		end,
+	},
 }
 
 local failed = false

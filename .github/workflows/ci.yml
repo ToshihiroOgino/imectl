@@ -27,9 +27,15 @@ jobs:
       - if: runner.os == 'Linux'
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - if: runner.os == 'Linux'
-        run: shellcheck imectl.tmux scripts/*.sh
+        run: shellcheck imectl.tmux scripts/*.sh tests/*.sh
       - run: go vet ./...
       - run: go test ./...
+      - if: runner.os == 'Linux'
+        run: |
+          gh release download --repo neovim/neovim --pattern nvim-linux-x86_64.tar.gz --output - | tar xz -C "$RUNNER_TEMP"
+          PATH="$RUNNER_TEMP/nvim-linux-x86_64/bin:$PATH" make test-nvim
+        env:
+          GH_TOKEN: ${{ github.token }}
       - shell: bash
         run: echo "IMECTL_VERSION=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq 'map(select(.assets != []))[0].tag_name')" >> "$GITHUB_ENV"
         env:

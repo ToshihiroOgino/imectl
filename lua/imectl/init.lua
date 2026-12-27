@@ -73,6 +73,12 @@ local function register(bin, opts)
 		end,
 	})
 
+	vim.on_key(function(_, typed)
+		if typed == "\27" and vim.fn.mode() == "n" then
+			run("set", "en")
+		end
+	end, vim.api.nvim_create_namespace("imectl"))
+
 	if opts.focus_gained then
 		vim.api.nvim_create_autocmd("FocusGained", {
 			group = group,

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/ToshihiroOgino/imectl/compare/v0.3.1...v0.4.0) (2026-12-27)
+
+
+### Features
+
+* switch the IME to alphanumeric on Esc in Normal mode ([#21](https://github.com/ToshihiroOgino/imectl/issues/21)) ([2caf7cd](https://github.com/ToshihiroOgino/imectl/commit/2caf7cdcb619952fb0e6bac89583afb70c57a8a6))
+
 ## [0.3.1](https://github.com/ToshihiroOgino/imectl/compare/v0.3.0...v0.3.1) (2026-11-30)
 
 

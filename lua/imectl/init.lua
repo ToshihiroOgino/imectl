@@ -19,13 +19,13 @@ end
 local function register(bin, opts)
 	local group = vim.api.nvim_create_augroup("imectl", { clear = true })
 	local saved
-	local saving = false
+	local pending_saves = 0
 
 	local function run(...)
 		pcall(vim.system, { bin, ... }, {}, function() end)
 	end
 	local function switch_to_en()
-		if not saving then
+		if pending_saves == 0 then
 			run("set", "en")
 		end
 	end
@@ -47,18 +47,21 @@ local function register(bin, opts)
 				run("set", "en")
 				return
 			end
-			saving = pcall(vim.system, { bin, "get" }, { text = true }, function(res)
-				saving = false
+			local started = pcall(vim.system, { bin, "get" }, { text = true }, function(res)
+				pending_saves = pending_saves - 1
 				local state = vim.trim(res.stdout or "")
 				if state == "ja" or state == "en" then
 					saved = state
 				end
 				vim.schedule(function()
 					if not in_insert() then
-						run("set", "en")
+						switch_to_en()
 					end
 				end)
 			end)
+			if started then
+				pending_saves = pending_saves + 1
+			end
 		end,
 	})
 

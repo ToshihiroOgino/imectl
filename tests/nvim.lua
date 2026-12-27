@@ -119,6 +119,29 @@ local tests = {
 			t.expect({ "en", "ja" })
 		end,
 	},
+	{
+		"restore = true restores ja after gaining focus right away",
+		{ restore = true },
+		function(t)
+			t.lua([[vim.keymap.set("n", "<F2>", "<Cmd>doautocmd FocusGained<CR>")]])
+			t.input("i<Esc><F2>")
+			t.expect({ "en" })
+			t.input("i")
+			t.expect({ "en", "ja" })
+		end,
+	},
+	{
+		"restore = true restores ja after leaving Insert mode twice in a row",
+		{ restore = true },
+		function(t)
+			t.input("i<Esc>")
+			vim.wait(50)
+			t.input("i<Esc>")
+			t.expect({ "en" })
+			t.input("i")
+			t.expect({ "en", "ja" })
+		end,
+	},
 }
 
 local failed = false

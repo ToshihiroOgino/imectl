@@ -73,6 +73,16 @@ local function register(bin, opts)
 		end,
 	})
 
+	local function on_normal_esc(_, typed)
+		local esc = vim.keycode("<Esc>")
+		if (typed == esc or typed == esc .. esc) and vim.fn.mode() == "n" then
+			run("set", "en")
+		end
+	end
+	if opts.normal_esc then
+		vim.on_key(on_normal_esc, vim.api.nvim_create_namespace("imectl"))
+	end
+
 	if opts.focus_gained then
 		vim.api.nvim_create_autocmd("FocusGained", {
 			group = group,
@@ -107,7 +117,7 @@ local function mark_psmux_pane()
 end
 
 function M.setup(opts)
-	opts = vim.tbl_extend("force", { restore = false, focus_gained = true }, opts or {})
+	opts = vim.tbl_extend("force", { restore = false, focus_gained = true, normal_esc = true }, opts or {})
 	if opts.focus_gained then
 		mark_psmux_pane()
 	end

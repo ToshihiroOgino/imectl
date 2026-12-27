@@ -73,8 +73,9 @@ local function register(bin, opts)
 		end,
 	})
 
+	local esc = vim.keycode("<Esc>")
 	vim.on_key(function(_, typed)
-		if typed == "\27" and vim.fn.mode() == "n" then
+		if typed == esc and vim.fn.mode() == "n" then
 			run("set", "en")
 		end
 	end, vim.api.nvim_create_namespace("imectl"))

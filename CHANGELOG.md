@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/ToshihiroOgino/imectl/compare/v0.4.0...v0.4.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* restore Japanese input after pressing Esc twice ([#24](https://github.com/ToshihiroOgino/imectl/issues/24)) ([8301a2e](https://github.com/ToshihiroOgino/imectl/commit/8301a2e5f9b044e1f93b372cd38f9be577df2352))
+
 ## [0.4.0](https://github.com/ToshihiroOgino/imectl/compare/v0.3.1...v0.4.0) (2026-12-27)
 
 
